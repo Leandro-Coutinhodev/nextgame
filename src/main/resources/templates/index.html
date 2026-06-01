@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title th:text="${pageTitle}">NextGame — Arenas Esportivas em Cametá</title>
+
+    <!-- Bootstrap 5.3 -->
+    <link rel="stylesheet"
+          href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"/>
+
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet"
+          href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"/>
+
+    <!-- Google Fonts: Barlow Condensed (display) + Nunito (body) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com"/>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=Nunito:wght@400;500;600;700&display=swap"
+          rel="stylesheet"/>
+
+    <style>
+        /* ── Variáveis ─────────────────────────────────────────── */
+        :root {
+          --ng-navy:   #0A192F;
+          --ng-blue:   #005CEE;
+          --ng-blue2:  #004BCC;
+          --ng-green:  #6B8E23;
+          --ng-green2: #556B2F;
+          --ng-white:  #FFFFFF;
+          --ng-light:  #F1F5F9;
+          --ng-gray:   #64748B;
+        }
+
+        /* ── Tipografia ────────────────────────────────────────── */
+        body {
+          font-family: 'Nunito', sans-serif;
+          background: #F8FAFC;
+          color: var(--ng-navy);
+        }
+        .font-display { font-family: 'Barlow Condensed', sans-serif; }
+
+        /* ── Navbar ────────────────────────────────────────────── */
+        .navbar-nextgame {
+          background: rgba(255,255,255,0.92);
+          backdrop-filter: blur(12px);
+          border-bottom: 1px solid rgba(0,0,0,0.08);
+          box-shadow: 0 1px 8px rgba(0,0,0,0.06);
+        }
+        .navbar-brand-text { font-family: 'Barlow Condensed', sans-serif; font-size: 1.45rem; font-weight: 800; letter-spacing: -0.5px; }
+        .navbar-brand-text .accent { color: var(--ng-blue); }
+
+        /* ── Hero ───────────────────────────────────────────────── */
+        .hero-section {
+          position: relative;
+          min-height: 520px;
+          background: var(--ng-navy);
+          overflow: hidden;
+          display: flex;
+          align-items: center;
+        }
+        .hero-bg {
+          position: absolute; inset: 0;
+          background-image: url('https://images.unsplash.com/photo-1568702846914-96b305d2aaeb?w=1600&q=70');
+          background-size: cover;
+          background-position: center;
+          opacity: 0.35;
+        }
+        .hero-overlay {
+          position: absolute; inset: 0;
+          background: linear-gradient(to right, var(--ng-navy) 30%, rgba(10,25,47,0.5) 70%, transparent);
+        }
+        .hero-content { position: relative; z-index: 2; }
+
+        .hero-badge {
+          display: inline-flex; align-items: center; gap: 6px;
+          font-size: 0.7rem; font-weight: 700; letter-spacing: 0.15em;
+          text-transform: uppercase; color: var(--ng-green);
+        }
+        .hero-title {
+          font-family: 'Barlow Condensed', sans-serif;
+          font-weight: 900;
+          font-size: clamp(2.6rem, 6vw, 4.2rem);
+          line-height: 1.0;
+          letter-spacing: -1px;
+          color: #fff;
+        }
+        .hero-title .accent { color: var(--ng-blue); }
+        .hero-subtitle { color: rgba(255,255,255,0.78); max-width: 480px; }
+
+        /* Caixa de busca */
+        .search-box {
+          background: #fff;
+          border-radius: 16px;
+          padding: 8px;
+          max-width: 600px;
+          box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        .search-box .form-control {
+          border: none; outline: none; box-shadow: none;
+          font-size: 0.95rem;
+        }
+        .search-box .form-control:focus { box-shadow: none; }
+        .btn-search {
+          background: var(--ng-blue); color: #fff;
+          border: none; border-radius: 10px;
+          padding: 10px 22px; font-weight: 700;
+          white-space: nowrap;
+          transition: background 0.2s;
+        }
+        .btn-search:hover { background: var(--ng-blue2); color: #fff; }
+
+        /* Stats */
+        .hero-stat-value { font-family: 'Barlow Condensed', sans-serif; font-size: 1.8rem; font-weight: 800; color: #fff; }
+        .hero-stat-label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.12em; color: rgba(255,255,255,0.55); }
+
+        /* ── Filtros de esporte ─────────────────────────────────── */
+        .sport-pill {
+          display: inline-flex; align-items: center; gap: 7px;
+          padding: 8px 18px;
+          border-radius: 999px;
+          border: 2px solid #E2E8F0;
+          background: #fff;
+          font-size: 0.83rem; font-weight: 600;
+          color: #475569; cursor: pointer;
+          white-space: nowrap;
+          transition: all 0.18s ease;
+        }
+        .sport-pill:hover { border-color: var(--ng-navy); color: var(--ng-navy); }
+        .sport-pill.active {
+          background: var(--ng-navy);
+          border-color: var(--ng-navy);
+          color: #fff;
+        }
+
+        /* ── Cards de arena ─────────────────────────────────────── */
+        .arena-card {
+          border-radius: 16px;
+          overflow: hidden;
+          border: 1px solid #E2E8F0;
+          background: #fff;
+          cursor: pointer;
+          transition: transform 0.22s ease, box-shadow 0.22s ease;
+        }
+        .arena-card:hover {
+          transform: translateY(-4px);
+          box-shadow: 0 16px 40px rgba(0,92,238,0.12);
+        }
+        .arena-card-img {
+          width: 100%; height: 190px;
+          object-fit: cover;
+          background: #E2E8F0;
+          display: block;
+        }
+        .arena-card-img-placeholder {
+          width: 100%; height: 190px;
+          background: linear-gradient(135deg, #E2E8F0 0%, #CBD5E1 100%);
+          display: flex; align-items: center; justify-content: center;
+          font-size: 2.5rem; color: #94A3B8;
+        }
+        .arena-card-body { padding: 16px 18px 18px; }
+        .arena-card-name {
+          font-family: 'Barlow Condensed', sans-serif;
+          font-weight: 800; font-size: 1.2rem; letter-spacing: -0.3px;
+          margin-bottom: 4px;
+        }
+        .arena-card-address { font-size: 0.8rem; color: var(--ng-gray); }
+        .arena-badge {
+          display: inline-flex; align-items: center; gap: 4px;
+          background: #EFF6FF; color: var(--ng-blue);
+          border-radius: 6px; padding: 3px 8px;
+          font-size: 0.72rem; font-weight: 700;
+        }
+        .arena-price { font-weight: 700; color: var(--ng-navy); font-size: 0.9rem; }
+        .arena-price span { font-size: 0.72rem; color: var(--ng-gray); font-weight: 400; }
+
+        /* Skeleton loader */
+        .skeleton {
+          background: linear-gradient(90deg, #E2E8F0 25%, #F1F5F9 50%, #E2E8F0 75%);
+          background-size: 200% 100%;
+          animation: shimmer 1.4s infinite;
+          border-radius: 8px;
+        }
+        @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+        /* ── CTA de parceiro ────────────────────────────────────── */
+        .cta-section {
+          background: linear-gradient(135deg, var(--ng-navy) 0%, var(--ng-blue) 100%);
+          border-radius: 24px;
+          position: relative;
+          overflow: hidden;
+        }
+        .cta-watermark {
+          position: absolute; right: -20px; top: -20px;
+          font-family: 'Barlow Condensed', sans-serif;
+          font-size: 15rem; font-weight: 900;
+          color: rgba(255,255,255,0.06);
+          line-height: 1; user-select: none; pointer-events: none;
+        }
+
+        /* ── Footer ─────────────────────────────────────────────── */
+        .footer-main {
+          background: var(--ng-navy);
+          color: rgba(255,255,255,0.65);
+          font-size: 0.85rem;
+        }
+        .footer-main a { color: rgba(255,255,255,0.5); text-decoration: none; }
+        .footer-main a:hover { color: #fff; }
+
+        /* ── Animações de entrada ───────────────────────────────── */
+        .fade-up {
+          opacity: 0; transform: translateY(20px);
+          animation: fadeUp 0.5s ease forwards;
+        }
+        @keyframes fadeUp { to { opacity: 1; transform: translateY(0); } }
+        .delay-1 { animation-delay: 0.08s; }
+        .delay-2 { animation-delay: 0.16s; }
+        .delay-3 { animation-delay: 0.24s; }
+        .delay-4 { animation-delay: 0.32s; }
+
+        /* ── Utilitários ────────────────────────────────────────── */
+        .section-title { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 1.8rem; letter-spacing: -0.5px; }
+        .btn-ng-primary { background: var(--ng-blue); color: #fff; border: none; border-radius: 999px; font-weight: 700; transition: background 0.2s; }
+        .btn-ng-primary:hover { background: var(--ng-blue2); color: #fff; }
+        .btn-ng-outline { background: transparent; color: var(--ng-navy); border: 2px solid var(--ng-navy); border-radius: 999px; font-weight: 700; transition: all 0.2s; }
+        .btn-ng-outline:hover { background: var(--ng-navy); color: #fff; }
+        .scroll-x { overflow-x: auto; scrollbar-width: none; }
+        .scroll-x::-webkit-scrollbar { display: none; }
+        .text-ng-blue { color: var(--ng-blue) !important; }
+    </style>
+</head>
+
+<body>
+
+<!-- ╔══════════════════════════════════════════════════════╗ -->
+<!-- ║                      NAVBAR                          ║ -->
+<!-- ╚══════════════════════════════════════════════════════╝ -->
+<nav class="navbar navbar-expand-lg navbar-nextgame sticky-top">
+    <div class="container-xl">
+
+        <!-- Logo -->
+        <a class="navbar-brand d-flex align-items-center gap-2" href="/">
+            <div class="rounded-2 d-flex align-items-center justify-content-center"
+                 style="width:40px;height:40px;background:var(--ng-navy);">
+                <i class="bi bi-trophy-fill text-white" style="font-size:1.2rem;"></i>
+            </div>
+            <span class="navbar-brand-text">Next<span class="accent">Game</span></span>
+        </a>
+
+        <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse"
+                data-bs-target="#mainNav">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="mainNav">
+            <ul class="navbar-nav ms-auto align-items-center gap-1">
+                <li class="nav-item">
+                    <a class="nav-link fw-600 text-secondary" href="/">Arenas</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link fw-600 text-secondary" href="/cadastro-arena">Seja Parceiro</a>
+                </li>
+
+                <!-- Exibido se NÃO autenticado -->
+                <li class="nav-item" id="nav-guest" style="display:none;">
+                    <a class="btn btn-ng-outline btn-sm px-3 me-1" href="/login">Entrar</a>
+                </li>
+                <li class="nav-item" id="nav-register" style="display:none;">
+                    <a class="btn btn-ng-primary btn-sm px-3" href="/cadastro">Cadastrar</a>
+                </li>
+
+                <!-- Exibido se autenticado -->
+                <li class="nav-item dropdown" id="nav-user" style="display:none;">
+                    <button class="btn btn-ng-outline btn-sm px-3 dropdown-toggle" type="button"
+                            data-bs-toggle="dropdown">
+                        <i class="bi bi-person-circle me-1"></i>
+                        <span id="nav-user-name">Perfil</span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                        <li>
+                            <h6 class="dropdown-header" id="nav-user-email">—</h6>
+                        </li>
+                        <li><a class="dropdown-item" href="#" id="nav-dashboard-link">
+                            <i class="bi bi-speedometer2 me-2"></i>Meu painel
+                        </a></li>
+                        <li><hr class="dropdown-divider"/></li>
+                        <li><a class="dropdown-item text-danger" href="#" onclick="doLogout()">
+                            <i class="bi bi-box-arrow-right me-2"></i>Sair
+                        </a></li>
+                    </ul>
+                </li>
+            </ul>
+        </div>
+    </div>
+</nav>
+
+
+<!-- ╔══════════════════════════════════════════════════════╗ -->
+<!-- ║                       HERO                           ║ -->
+<!-- ╚══════════════════════════════════════════════════════╝ -->
+<section class="hero-section">
+    <div class="hero-bg"></div>
+    <div class="hero-overlay"></div>
+
+    <div class="container-xl hero-content py-5">
+        <div class="row">
+            <div class="col-lg-7">
+
+        <span class="hero-badge fade-up">
+          <i class="bi bi-geo-alt-fill"></i> Cametá · Pará
+        </span>
+
+                <h1 class="hero-title mt-2 mb-3 fade-up delay-1">
+                    Sua próxima<br/>partida começa <span class="accent">aqui.</span>
+                </h1>
+
+                <p class="hero-subtitle mb-4 fade-up delay-2">
+                    Reserve arenas e quadras esportivas em Cametá. Areia, salão, sintético
+                    e campo — tudo num só lugar.
+                </p>
+
+                <!-- Barra de busca -->
+                <div class="search-box d-flex gap-2 mb-4 fade-up delay-3">
+                    <input id="search-input" type="text" class="form-control"
+                           placeholder="Buscar arena ou bairro..."
+                           onkeydown="if(event.key==='Enter') loadArenas()"/>
+                    <button class="btn-search d-flex align-items-center gap-2" onclick="loadArenas()">
+                        <i class="bi bi-search"></i> Buscar
+                    </button>
+                </div>
+
+                <!-- Stats -->
+                <div class="d-flex gap-4 fade-up delay-4">
+                    <div>
+                        <div class="hero-stat-value">10+</div>
+                        <div class="hero-stat-label">Arenas de Areia</div>
+                    </div>
+                    <div>
+                        <div class="hero-stat-value">9</div>
+                        <div class="hero-stat-label">Modalidades</div>
+                    </div>
+                    <div>
+                        <div class="hero-stat-value">24/7</div>
+                        <div class="hero-stat-label">Reserva Online</div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</section>
+
+
+<!-- ╔══════════════════════════════════════════════════════╗ -->
+<!-- ║                  FILTROS DE ESPORTE                  ║ -->
+<!-- ╚══════════════════════════════════════════════════════╝ -->
+<section class="container-xl py-4">
+    <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+        <h2 class="section-title mb-0">Encontre por esporte</h2>
+        <button id="clear-filter-btn" class="btn btn-sm text-ng-blue fw-600 d-none"
+                onclick="clearSportFilter()">
+            <i class="bi bi-x-circle me-1"></i>Limpar filtro
+        </button>
+    </div>
+
+    <div class="d-flex gap-2 scroll-x pb-1" id="sport-pills">
+        <!-- Preenchido pelo JS -->
+    </div>
+</section>
+
+
+<!-- ╔══════════════════════════════════════════════════════╗ -->
+<!-- ║                  GRID DE ARENAS                      ║ -->
+<!-- ╚══════════════════════════════════════════════════════╝ -->
+<section class="container-xl pb-5">
+    <h2 class="section-title mb-4" id="arenas-count-title">Carregando arenas...</h2>
+
+    <!-- Skeleton loaders -->
+    <div class="row g-4" id="arenas-skeleton">
+        <div class="col-sm-6 col-lg-4" th:each="i : ${#numbers.sequence(1,6)}">
+            <div class="arena-card">
+                <div class="skeleton" style="height:190px;"></div>
+                <div class="p-3">
+                    <div class="skeleton mb-2" style="height:20px;width:60%;"></div>
+                    <div class="skeleton mb-3" style="height:14px;width:80%;"></div>
+                    <div class="d-flex gap-2">
+                        <div class="skeleton" style="height:22px;width:70px;border-radius:6px;"></div>
+                        <div class="skeleton" style="height:22px;width:70px;border-radius:6px;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Grid real -->
+    <div class="row g-4 d-none" id="arenas-grid"></div>
+
+    <!-- Estado vazio -->
+    <div class="text-center py-5 d-none" id="arenas-empty">
+        <i class="bi bi-flag display-4 text-secondary mb-3 d-block"></i>
+        <p class="text-muted fw-500">Nenhuma arena encontrada para este filtro.</p>
+        <button class="btn btn-ng-primary px-4 mt-2" onclick="clearSportFilter(); loadArenas()">
+            Ver todas as arenas
+        </button>
+    </div>
+</section>
+
+
+<!-- ╔══════════════════════════════════════════════════════╗ -->
+<!-- ║                    CTA PARCEIRO                      ║ -->
+<!-- ╚══════════════════════════════════════════════════════╝ -->
+<section class="container-xl pb-5">
+    <div class="cta-section p-4 p-lg-5 text-white">
+        <div class="cta-watermark">NG</div>
+        <div class="row position-relative" style="z-index:1;">
+            <div class="col-lg-8">
+        <span class="d-inline-block mb-2"
+              style="font-size:.7rem;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:var(--ng-green);">
+          Para empreendedores
+        </span>
+                <h3 class="font-display fw-900 mb-3"
+                    style="font-size:clamp(1.6rem,4vw,2.5rem);letter-spacing:-0.5px;line-height:1.1;">
+                    Tem uma arena em Cametá?<br/>Comece a receber reservas online.
+                </h3>
+                <p class="mb-4" style="color:rgba(255,255,255,0.78);max-width:520px;">
+                    Cadastre seu espaço, controle a agenda em tempo real, gerencie funcionários
+                    e acompanhe seus lucros com gráficos detalhados.
+                </p>
+                <a href="/cadastro-arena"
+                   class="btn btn-lg px-5 fw-700"
+                   style="background:var(--ng-green);color:#fff;border-radius:999px;">
+                    Quero ser parceiro <i class="bi bi-arrow-right ms-2"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
+
+
+<!-- ╔══════════════════════════════════════════════════════╗ -->
+<!-- ║                       FOOTER                         ║ -->
+<!-- ╚══════════════════════════════════════════════════════╝ -->
+<footer class="footer-main py-4">
+    <div class="container-xl">
+        <div class="row align-items-center">
+            <div class="col-md-4 mb-3 mb-md-0">
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <i class="bi bi-trophy-fill text-white"></i>
+                    <span class="text-white fw-700" style="font-family:'Barlow Condensed',sans-serif;font-size:1.1rem;">
+            NextGame
+          </span>
+                </div>
+                <small>Plataforma de arenas esportivas em Cametá, PA</small>
+            </div>
+            <div class="col-md-4 mb-3 mb-md-0 text-md-center">
+                <a href="/" class="me-3">Arenas</a>
+                <a href="/cadastro-arena" class="me-3">Seja Parceiro</a>
+                <a href="/login">Entrar</a>
+            </div>
+            <div class="col-md-4 text-md-end">
+                <small>&copy; 2026 NextGame. Todos os direitos reservados.</small>
+            </div>
+        </div>
+    </div>
+</footer>
+
+
+<!-- ╔══════════════════════════════════════════════════════╗ -->
+<!-- ║                     JAVASCRIPT                       ║ -->
+<!-- ╚══════════════════════════════════════════════════════╝ -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+    // ── Constantes ──────────────────────────────────────────
+    const API_BASE = '/api';
+
+    const SPORTS = [
+      { key: 'futsal',             label: 'Futsal',          icon: 'bi-dribbble' },
+      { key: 'futebol_campo',      label: 'Futebol de Campo', icon: 'bi-circle' },
+      { key: 'futebol_sintetico',  label: 'Sintético',        icon: 'bi-circle' },
+      { key: 'volei',              label: 'Vôlei',            icon: 'bi-balloon' },
+      { key: 'volei_areia',        label: 'Vôlei de Areia',   icon: 'bi-balloon' },
+      { key: 'futevolei',          label: 'Futevôlei',        icon: 'bi-balloon' },
+      { key: 'handebol',           label: 'Handebol',         icon: 'bi-hand-index' },
+      { key: 'basquete',           label: 'Basquete',         icon: 'bi-circle-half' },
+      { key: 'beach_tennis',       label: 'Beach Tênis',      icon: 'bi-subtract' },
+    ];
+
+    const ROLE_HOMES = {
+      CLIENT:      '/minhas-reservas',
+      ARENA_OWNER: '/dono',
+      EMPLOYEE:    '/funcionario',
+      SUPER_ADMIN: '/admin',
+    };
+
+    // ── Estado ───────────────────────────────────────────────
+    let currentSport = '';
+    let arenas = [];
+
+    // ── Init ─────────────────────────────────────────────────
+    document.addEventListener('DOMContentLoaded', () => {
+      renderSportPills();
+      loadArenas();
+      checkAuth();
+    });
+
+    // ── Autenticação ─────────────────────────────────────────
+    async function checkAuth() {
+      const token = localStorage.getItem('ng_token');
+      if (!token) { showGuestNav(); return; }
+
+      try {
+        const res = await fetch(`${API_BASE}/auth/me`, {
+          headers: { 'Authorization': 'Bearer ' + token }
+        });
+        if (!res.ok) throw new Error();
+        const user = await res.json();
+        showUserNav(user);
+      } catch {
+        localStorage.removeItem('ng_token');
+        showGuestNav();
+      }
+    }
+
+    function showGuestNav() {
+      document.getElementById('nav-guest').style.display    = '';
+      document.getElementById('nav-register').style.display = '';
+      document.getElementById('nav-user').style.display     = 'none';
+    }
+
+    function showUserNav(user) {
+      document.getElementById('nav-guest').style.display    = 'none';
+      document.getElementById('nav-register').style.display = 'none';
+      document.getElementById('nav-user').style.display     = '';
+      document.getElementById('nav-user-name').textContent  =
+        user.socialName || user.name.split(' ')[0];
+      document.getElementById('nav-user-email').textContent = user.email;
+      const home = ROLE_HOMES[user.role] || '/';
+      document.getElementById('nav-dashboard-link').href = home;
+    }
+
+    async function doLogout() {
+      try {
+        await fetch(`${API_BASE}/auth/logout`, { method: 'POST',
+          headers: { 'Authorization': 'Bearer ' + localStorage.getItem('ng_token') } });
+      } catch {}
+      localStorage.removeItem('ng_token');
+      window.location.reload();
+    }
+
+    // ── Esportes ─────────────────────────────────────────────
+    function renderSportPills() {
+      const container = document.getElementById('sport-pills');
+      container.innerHTML = SPORTS.map(s => `
+        <button class="sport-pill ${s.key === currentSport ? 'active' : ''}"
+                id="pill-${s.key}"
+                onclick="toggleSport('${s.key}')">
+          <i class="bi ${s.icon}"></i> ${s.label}
+        </button>
+      `).join('');
+    }
+
+    function toggleSport(key) {
+      currentSport = currentSport === key ? '' : key;
+      renderSportPills();
+      document.getElementById('clear-filter-btn').classList
+        .toggle('d-none', currentSport === '');
+      loadArenas();
+    }
+
+    function clearSportFilter() {
+      currentSport = '';
+      renderSportPills();
+      document.getElementById('clear-filter-btn').classList.add('d-none');
+    }
+
+    // ── Arenas ───────────────────────────────────────────────
+    async function loadArenas() {
+      showSkeleton();
+
+      const q     = document.getElementById('search-input').value.trim();
+      const params = new URLSearchParams();
+      if (currentSport) params.set('sport', currentSport);
+      if (q) params.set('q', q);
+
+      try {
+        const res = await fetch(`${API_BASE}/public/arenas?${params}`);
+        if (!res.ok) throw new Error('Erro ao carregar arenas');
+        arenas = await res.json();
+        renderArenas(arenas);
+      } catch (err) {
+        console.error(err);
+        // em dev, exibe arenas de demonstração
+        arenas = getDemoArenas();
+        renderArenas(arenas);
+      }
+    }
+
+    function showSkeleton() {
+      document.getElementById('arenas-skeleton').classList.remove('d-none');
+      document.getElementById('arenas-grid').classList.add('d-none');
+      document.getElementById('arenas-empty').classList.add('d-none');
+    }
+
+    function renderArenas(list) {
+      document.getElementById('arenas-skeleton').classList.add('d-none');
+
+      const countTitle = document.getElementById('arenas-count-title');
+      countTitle.textContent = list.length === 0
+        ? 'Nenhuma arena encontrada'
+        : `${list.length} arena${list.length !== 1 ? 's' : ''} disponíve${list.length !== 1 ? 'is' : 'l'}`;
+
+      if (list.length === 0) {
+        document.getElementById('arenas-empty').classList.remove('d-none');
+        document.getElementById('arenas-grid').classList.add('d-none');
+        return;
+      }
+
+      const grid = document.getElementById('arenas-grid');
+      grid.innerHTML = list.map((a, i) => arenaCardHtml(a, i)).join('');
+      grid.classList.remove('d-none');
+      document.getElementById('arenas-empty').classList.add('d-none');
+    }
+
+    function arenaCardHtml(arena, index) {
+      const imgHtml = arena.image_paths && arena.image_paths.length > 0
+        ? `<img class="arena-card-img" src="/api/files/serve/${arena.image_paths[0]}"
+                alt="${escHtml(arena.name)}" onerror="this.parentNode.innerHTML=noImgHtml()"/>`
+        : `<div class="arena-card-img-placeholder"><i class="bi bi-building"></i></div>`;
+
+      const sportTags = (arena.sports || []).slice(0, 3).map(s =>
+        `<span class="arena-badge"><i class="bi bi-circle-fill" style="font-size:.45rem;"></i> ${sportLabel(s)}</span>`
+      ).join('');
+
+      const delay = `animation-delay:${index * 0.06}s`;
+
+      return `
+        <div class="col-sm-6 col-lg-4">
+          <div class="arena-card fade-up" style="${delay}" onclick="window.location='/arena/${arena.id}'">
+            ${imgHtml}
+            <div class="arena-card-body">
+              <h3 class="arena-card-name">${escHtml(arena.name)}</h3>
+              <p class="arena-card-address mb-2">
+                <i class="bi bi-geo-alt me-1"></i>${escHtml(arena.address)}
+              </p>
+              <div class="d-flex flex-wrap gap-1 mb-3">${sportTags}</div>
+              <div class="d-flex align-items-center justify-content-between">
+                <div class="arena-price">
+                  A partir de R$ ${fmtPrice(arena.min_price)}
+                  <span>/ hora</span>
+                </div>
+                <div class="d-flex align-items-center gap-1 text-warning" style="font-size:.8rem;">
+                  <i class="bi bi-star-fill"></i>
+                  <span class="text-secondary fw-600">${arena.rating > 0 ? arena.rating.toFixed(1) : 'Novo'}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function noImgHtml() {
+      return `<div class="arena-card-img-placeholder"><i class="bi bi-building"></i></div>`;
+    }
+
+    // ── Helpers ──────────────────────────────────────────────
+    function sportLabel(key) {
+      return SPORTS.find(s => s.key === key)?.label || key;
+    }
+    function fmtPrice(v) {
+      if (!v && v !== 0) return '—';
+      return Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2 });
+    }
+    function escHtml(str) {
+      if (!str) return '';
+      return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+                .replace(/"/g,'&quot;').replace(/'/g,'&#x27;');
+    }
+
+    // ── Dados de demo (quando API indisponível) ──────────────
+    function getDemoArenas() {
+      return [
+        { id:'1', name:'Arena Central Cametá', address:'Rua das Palmeiras, 200 - Centro',
+          sports:['futsal','beach_tennis'], min_price:60, rating:4.8,
+          image_paths:[] },
+        { id:'2', name:'Complexo Arena Norte', address:'Av. Beira Rio, 450 - Norte',
+          sports:['volei_areia','futevolei'], min_price:45, rating:4.5,
+          image_paths:[] },
+        { id:'3', name:'SportZone Cametá', address:'Rua do Comércio, 80 - Centro',
+          sports:['futebol_sintetico','handebol'], min_price:70, rating:0,
+          image_paths:[] },
+      ];
+    }
+</script>
+
+</body>
+</html>
