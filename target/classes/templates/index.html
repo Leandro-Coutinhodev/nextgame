@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link rel="icon" type="image/png" href="/images/favicon.png"/>
+  <title>NextGame — Arenas Esportivas em Cametá</title>
+
+  <link rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"/>
+  <link rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=Nunito:wght@400;500;600;700&display=swap"
+        rel="stylesheet"/>
+
+  <style>
+    :root {
+      --ng-navy: #0A192F; --ng-blue: #005CEE; --ng-blue2: #004BCC;
+      --ng-accent: #F5A623; --ng-gray: #64748B;
+    }
+    body { font-family: 'Nunito', sans-serif; background: #F8FAFC; color: var(--ng-navy); }
+    .font-display { font-family: 'Barlow Condensed', sans-serif; }
+
+    .navbar-nextgame {
+      background: rgba(255,255,255,0.92); backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(0,0,0,0.08); box-shadow: 0 1px 8px rgba(0,0,0,0.06);
+    }
+    .navbar-brand-text { font-family:'Barlow Condensed',sans-serif; font-size:1.45rem; font-weight:800; letter-spacing:-0.5px; }
+    .navbar-brand-text .accent { color: var(--ng-blue); }
+
+    .hero-section { position: relative; min-height: 480px; background: var(--ng-navy); overflow: hidden; display:flex; align-items:center; }
+  .hero-bg{
+    background-image:
+        url("https://images.unsplash.com/photo-1547347298-4074fc3086f0?auto=format&fit=crop&w=1800&q=80");}
+    .hero-overlay { position:absolute; inset:0; background:linear-gradient(to right, var(--ng-navy) 30%, rgba(10,25,47,.5) 70%, transparent); }
+    .hero-content { position:relative; z-index:2; }
+    .hero-badge { display:inline-flex; align-items:center; gap:6px; font-size:.7rem; font-weight:700; letter-spacing:.15em; text-transform:uppercase; color:var(--ng-accent); }
+    .hero-title { font-family:'Barlow Condensed',sans-serif; font-weight:900; font-size:clamp(2.4rem,6vw,4rem); line-height:1.0; letter-spacing:-1px; color:#fff; }
+    .hero-title .accent { color: var(--ng-blue); }
+    .hero-subtitle { color: rgba(255,255,255,.78); max-width:480px; }
+
+    .btn-ng-primary { background: var(--ng-blue); color:#fff; border:none; border-radius:999px; font-weight:700; transition:background .2s; }
+    .btn-ng-primary:hover { background: var(--ng-blue2); color:#fff; }
+    .btn-ng-outline { background:transparent; color:var(--ng-navy); border:2px solid var(--ng-navy); border-radius:999px; font-weight:700; transition:all .2s; }
+    .btn-ng-outline:hover { background:var(--ng-navy); color:#fff; }
+
+    .section-title { font-family:'Barlow Condensed',sans-serif; font-weight:800; font-size:1.7rem; letter-spacing:-.5px; }
+
+    .cta-section { background:linear-gradient(135deg, var(--ng-navy) 0%, var(--ng-blue) 100%); border-radius:24px; position:relative; overflow:hidden; }
+    .cta-watermark { position:absolute; right:-20px; top:-20px; font-family:'Barlow Condensed',sans-serif; font-size:14rem; font-weight:900; color:rgba(255,255,255,.06); line-height:1; user-select:none; pointer-events:none; }
+
+    .footer-main { background: var(--ng-navy); color: rgba(255,255,255,.65); font-size:.85rem; }
+    .footer-main a { color: rgba(255,255,255,.5); text-decoration:none; }
+    .footer-main a:hover { color:#fff; }
+
+    .sport-pill {
+      display:inline-flex; align-items:center; gap:6px; padding:6px 16px; border-radius:999px;
+      border:2px solid #E2E8F0; background:#fff; font-size:.8rem; font-weight:600; color:#475569;
+      cursor:pointer; white-space:nowrap; transition:all .15s ease;
+    }
+    .sport-pill:hover { border-color: var(--ng-navy); color: var(--ng-navy); }
+    .sport-pill.active { background: var(--ng-navy); border-color: var(--ng-navy); color:#fff; }
+    .arena-thumb { width:100%; height:150px; object-fit:cover; border-radius:12px 12px 0 0; background:#e2e8f0; }
+    .arena-thumb-placeholder { width:100%; height:150px; border-radius:12px 12px 0 0; background:linear-gradient(135deg,#e2e8f0,#cbd5e1);
+      display:flex; align-items:center; justify-content:center; font-size:2rem; color:#94a3b8; }
+      .navbar-logo{
+    width:24px;
+    height:24px;
+    object-fit:contain;
+}
+  </style>
+</head>
+<body>
+
+<!-- NAVBAR -->
+<nav class="navbar navbar-expand-lg navbar-nextgame sticky-top">
+  <div class="container-xl">
+    <a class="navbar-brand d-flex align-items-center gap-2" href="/">
+      <div class="rounded-2 d-flex align-items-center justify-content-center" style="width:40px;height:40px;background:var(--ng-navy);">
+        <i class="fa-solid fa-futbol text-white"></i>
+<!--          <img src="/images/favicon.png" alt="NextGame" class="navbar-logo">-->
+      </div>
+      <span class="navbar-brand-text">Next<span class="accent">Game</span></span>
+    </a>
+    <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="mainNav">
+      <ul class="navbar-nav ms-auto align-items-center gap-1">
+        <li class="nav-item"><a class="nav-link fw-600 text-secondary" href="/">Arenas</a></li>
+        <li class="nav-item"><a class="nav-link fw-600 text-secondary" href="/cadastro-arena">Seja Parceiro</a></li>
+
+        <li class="nav-item" id="nav-guest" style="display:none;">
+          <a class="btn btn-ng-outline btn-sm px-3 me-1" href="/login">Entrar</a>
+        </li>
+        <li class="nav-item" id="nav-register" style="display:none;">
+          <a class="btn btn-ng-primary btn-sm px-3" href="/cadastro">Cadastrar</a>
+        </li>
+
+        <li class="nav-item dropdown" id="nav-user" style="display:none;">
+          <button class="btn btn-ng-outline btn-sm px-3 dropdown-toggle" type="button" data-bs-toggle="dropdown">
+            <i class="fa-solid fa-circle-user me-1"></i>
+            <span id="nav-user-name">Perfil</span>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+            <li><h6 class="dropdown-header" id="nav-user-email">—</h6></li>
+            <li><a class="dropdown-item" href="#" id="nav-dashboard-link">
+              <i class="fa-solid fa-gauge-high me-2"></i>Meu painel
+            </a></li>
+            <li><hr class="dropdown-divider"/></li>
+            <li><a class="dropdown-item text-danger" href="#" onclick="doLogout()">
+              <i class="fa-solid fa-arrow-right-from-bracket me-2"></i>Sair
+            </a></li>
+          </ul>
+        </li>
+      </ul>
+    </div>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero-section">
+  <div class="hero-bg"></div>
+  <div class="hero-overlay"></div>
+  <div class="container-xl hero-content py-5">
+    <div class="row">
+      <div class="col-lg-7">
+        <span class="hero-badge"><i class="fa-solid fa-location-dot"></i> Cametá · Pará</span>
+        <h1 class="hero-title mt-2 mb-3">Sua próxima<br/>partida começa <span class="accent">aqui.</span></h1>
+        <p class="hero-subtitle mb-4">Reserve arenas e quadras esportivas em Cametá. Areia, salão, sintético e campo — tudo num só lugar.</p>
+        <div class="d-flex gap-2 flex-wrap">
+          <a href="/cadastro" class="btn btn-ng-primary px-4 py-2">Criar minha conta <i class="fa-solid fa-arrow-right ms-2"></i></a>
+          <a href="/cadastro-arena" class="btn btn-ng-primary px-4 py-2" style="background:var(--ng-accent);color:#fff;border-radius:999px;font-weight:700;">Seja parceiro</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ARENAS EM DESTAQUE -->
+<section class="container-xl py-5">
+  <h2 class="section-title mb-3">Arenas disponíveis</h2>
+
+  <div class="d-flex gap-2 mb-3 flex-wrap">
+    <input type="text" class="form-control" id="home-search" placeholder="Buscar por nome ou endereço..." style="max-width:320px;"
+           onkeydown="if(event.key==='Enter') loadArenas()"/>
+    <button class="btn btn-ng-primary px-3" onclick="loadArenas()"><i class="fa-solid fa-search"></i></button>
+    <button class="btn btn-ng-outline px-3 d-none" id="clear-filter-btn" onclick="clearSportFilter()">
+      <i class="fa-solid fa-xmark me-1"></i>Limpar filtro
+    </button>
+  </div>
+
+  <div class="d-flex gap-2 mb-4 flex-wrap" id="sport-pills"></div>
+
+  <div class="row g-4" id="home-arenas-grid">
+    <div class="col-12 text-center text-muted py-4">
+      <i class="fa-solid fa-spinner fa-spin me-2"></i>Carregando arenas...
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="container-xl py-5">
+  <div class="cta-section p-4 p-lg-5 text-white">
+    <div class="cta-watermark">NG</div>
+    <div class="row position-relative" style="z-index:1;">
+      <div class="col-lg-8">
+        <span class="d-inline-block mb-2" style="font-size:.7rem;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:var(--ng-accent);">Para empreendedores</span>
+        <h3 class="font-display fw-900 mb-3" style="font-size:clamp(1.5rem,4vw,2.3rem);letter-spacing:-.5px;line-height:1.1;">
+          Tem uma arena em Cametá?<br/>Comece a receber reservas online.
+        </h3>
+        <p class="mb-4" style="color:rgba(255,255,255,.78);max-width:500px;">
+          Cadastre seu espaço e gerencie tudo em um só lugar.
+        </p>
+        <a href="/cadastro-arena" class="btn btn-lg px-5 fw-700" style="background:var(--ng-accent);color:#fff;border-radius:999px;">
+          Quero ser parceiro <i class="fa-solid fa-arrow-right ms-2"></i>
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer class="footer-main py-4">
+  <div class="container-xl">
+    <div class="row align-items-center">
+      <div class="col-md-4 mb-3 mb-md-0">
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <i class="fa-solid fa-futbol text-white"></i>
+          <span class="text-white fw-700" style="font-family:'Barlow Condensed',sans-serif;font-size:1.1rem;">NextGame</span>
+        </div>
+        <small>Plataforma de arenas esportivas em Cametá, PA</small>
+      </div>
+      <div class="col-md-4 mb-3 mb-md-0 text-md-center">
+        <a href="/" class="me-3">Arenas</a>
+        <a href="/cadastro-arena" class="me-3">Seja Parceiro</a>
+        <a href="/login">Entrar</a>
+      </div>
+      <div class="col-md-4 text-md-end">
+        <small>&copy; 2026 NextGame. Todos os direitos reservados.</small>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  const API_BASE = '/api';
+  const ROLE_HOMES = { SUPER_ADMIN: '/admin', ARENA_OWNER: '/dono', EMPLOYEE: '/funcionario', CLIENT: '/minhas-reservas' };
+
+  const SPORTS = [
+    { key:'FUTSAL', label:'Futsal' }, { key:'FUTEBOL_CAMPO', label:'Futebol de Campo' },
+    { key:'FUTEBOL_SINTETICO', label:'Sintético' }, { key:'VOLEI', label:'Vôlei' },
+    { key:'VOLEI_AREIA', label:'Vôlei de Areia' }, { key:'FUTEVOLEI', label:'Futevôlei' },
+    { key:'HANDEBOL', label:'Handebol' }, { key:'BASQUETE', label:'Basquete' }, { key:'BEACH_TENNIS', label:'Beach Tênis' },
+  ];
+  let currentSport = '';
+
+  document.addEventListener('DOMContentLoaded', () => { checkAuth(); renderSportPills(); loadArenas(); });
+
+  function renderSportPills() {
+    const container = document.getElementById('sport-pills');
+    container.innerHTML = SPORTS.map(s => `
+      <button class="sport-pill ${s.key === currentSport ? 'active' : ''}" onclick="toggleSport('${s.key}')">${s.label}</button>
+    `).join('');
+  }
+
+  function toggleSport(key) {
+    currentSport = currentSport === key ? '' : key;
+    renderSportPills();
+    document.getElementById('clear-filter-btn').classList.toggle('d-none', currentSport === '');
+    loadArenas();
+  }
+
+  function clearSportFilter() {
+    currentSport = '';
+    renderSportPills();
+    document.getElementById('clear-filter-btn').classList.add('d-none');
+    loadArenas();
+  }
+
+  async function checkAuth() {
+    const token = localStorage.getItem('ng_token');
+    if (!token) { showGuestNav(); return; }
+
+    try {
+      const res = await fetch(`${API_BASE}/auth/me`, {
+        headers: { 'Authorization': 'Bearer ' + token },
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error();
+      const user = await res.json();
+      showUserNav(user);
+      localStorage.setItem('ng_user', JSON.stringify(user));
+    } catch {
+      localStorage.removeItem('ng_token');
+      localStorage.removeItem('ng_user');
+      showGuestNav();
+    }
+  }
+
+  function showGuestNav() {
+    document.getElementById('nav-guest').style.display = '';
+    document.getElementById('nav-register').style.display = '';
+    document.getElementById('nav-user').style.display = 'none';
+  }
+
+  function showUserNav(user) {
+    document.getElementById('nav-guest').style.display = 'none';
+    document.getElementById('nav-register').style.display = 'none';
+    document.getElementById('nav-user').style.display = '';
+    document.getElementById('nav-user-name').textContent = user.socialName || user.name.split(' ')[0];
+    document.getElementById('nav-user-email').textContent = user.email;
+    document.getElementById('nav-dashboard-link').href = ROLE_HOMES[user.role] || '/';
+  }
+
+  // ── Arenas em destaque na home ────────────────────────────
+  async function loadArenas() {
+    const grid = document.getElementById('home-arenas-grid');
+    if (!grid) return;
+    grid.innerHTML = '<div class="col-12 text-center text-muted py-4"><i class="fa-solid fa-spinner fa-spin me-2"></i>Carregando arenas...</div>';
+
+    const q = document.getElementById('home-search').value.trim();
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    if (currentSport) params.set('sport', currentSport);
+
+    try {
+      const res = await fetch(`${API_BASE}/public/arenas?${params}`);
+      const arenas = await res.json();
+      if (arenas.length === 0) {
+        grid.innerHTML = '<div class="col-12 text-center text-muted py-4">Nenhuma arena encontrada para este filtro.</div>';
+        return;
+      }
+      grid.innerHTML = arenas.map(a => `
+        <div class="col-sm-6 col-lg-4">
+          <a href="/arena/${a.id}" class="text-decoration-none">
+            <div class="card h-100 border-0 shadow-sm" style="border-radius:16px;overflow:hidden;">
+              ${a.imagePaths && a.imagePaths.length > 0
+                ? `<img class="arena-thumb" src="/api/files/serve/${a.imagePaths[0]}" alt="${escHtml(a.name)}"/>`
+                : `<div class="arena-thumb-placeholder"><i class="fa-solid fa-building"></i></div>`}
+              <div class="card-body">
+                <h5 class="fw-bold mb-1" style="color:var(--ng-navy);">${escHtml(a.name)}</h5>
+                <p class="text-muted small mb-2"><i class="fa-solid fa-location-dot me-1"></i>${escHtml(a.address)}</p>
+                <div class="d-flex justify-content-between align-items-center">
+                  <span class="fw-600" style="color:var(--ng-blue);">A partir de R$ ${a.minPrice != null ? a.minPrice.toFixed(2) : '—'}/h</span>
+                  <span class="text-warning small"><i class="fa-solid fa-star"></i> ${a.rating > 0 ? a.rating.toFixed(1) : 'Novo'}</span>
+                </div>
+              </div>
+            </div>
+          </a>
+        </div>
+      `).join('');
+    } catch (e) {
+      grid.innerHTML = '<div class="col-12 text-center text-muted py-4">Não foi possível carregar as arenas agora.</div>';
+    }
+  }
+
+  function escHtml(str) {
+    if (!str) return '';
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  async function doLogout() {
+    try {
+      await fetch(`${API_BASE}/auth/logout`, {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + localStorage.getItem('ng_token') },
+        credentials: 'include',
+      });
+    } catch {}
+    localStorage.removeItem('ng_token');
+    localStorage.removeItem('ng_user');
+    window.location.reload();
+  }
+</script>
+</body>
+</html>

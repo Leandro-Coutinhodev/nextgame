@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link rel="icon" type="image/png" href="/images/favicon.png"/>
+    <title>Detalhe da Arena — NextGame</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"/>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"/>
+    <style>
+        body { background:#f8fafc; font-family:'Segoe UI',sans-serif; }
+        .hero-banner { background:#0A192F; color:#fff; padding:40px 0; position:relative; background-size:cover; background-position:center; }
+        .hero-banner::before { content:''; position:absolute; inset:0; background:rgba(10,25,47,.65); }
+        .hero-banner .container { position:relative; z-index:1; }
+        .review-card { border-radius:14px; border:1px solid #e2e8f0; }
+        .stars { color:#f59e0b; }
+        .court-card { border-radius:16px; border:1px solid #e2e8f0; cursor:pointer; transition:.2s; }
+        .court-card:hover { box-shadow:0 8px 20px rgba(0,92,238,.12); transform:translateY(-2px); }
+        .court-card.selected { border-color:#005CEE; background:#eff6ff; }
+        .slot-btn { border:2px solid #e2e8f0; border-radius:10px; padding:8px 4px; font-size:.85rem; font-weight:600; background:#fff; cursor:pointer; transition:.15s; }
+        .slot-btn:hover:not(:disabled) { border-color:#005CEE; }
+        .slot-btn.selected { background:#005CEE; border-color:#005CEE; color:#fff; }
+        .slot-btn:disabled { background:#f1f5f9; color:#cbd5e1; cursor:not-allowed; text-decoration:line-through; }
+        .btn-reserve { background:#005CEE; color:#fff; border:none; border-radius:12px; font-weight:700; }
+        .btn-reserve:hover { background:#004bcc; }
+        .btn-reserve:disabled { opacity:.5; }
+    </style>
+</head>
+<body>
+
+<div class="hero-banner" id="hero-banner">
+    <div class="container">
+        <a href="/" class="text-white-50 text-decoration-none small"><i class="fa-solid fa-arrow-left me-1"></i>Voltar</a>
+        <h1 class="fw-bold mt-2 mb-1" id="arena-name">Carregando...</h1>
+        <p class="text-white-50 mb-0" id="arena-address"><i class="fa-solid fa-location-dot me-1"></i></p>
+        <p class="mb-0 mt-1" id="arena-rating"></p>
+    </div>
+</div>
+
+<div class="container py-4">
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <h4 class="fw-bold mb-3">Quadras</h4>
+            <div id="courts-list" class="row g-3">
+                <div class="col-12 text-muted"><i class="fa-solid fa-spinner fa-spin me-2"></i>Carregando quadras...</div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm sticky-top" style="top:20px;border-radius:16px;">
+                <div class="card-body p-4">
+                    <h5 class="fw-bold mb-3">Fazer reserva</h5>
+
+                    <div id="alertBox" class="alert alert-danger d-none small"></div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-600">Quadra selecionada</label>
+                        <div class="form-control bg-light" id="selected-court-label">Escolha uma quadra ao lado</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-600">Data</label>
+                        <input type="date" class="form-control" id="booking-date"/>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-600">Horário</label>
+                        <div class="row g-2" id="slots-grid">
+                            <div class="col-12 text-muted small">Selecione uma quadra e uma data.</div>
+                        </div>
+                    </div>
+
+                    <div class="border-top pt-3 mb-3">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="text-muted">Total</span>
+                            <span class="fw-bold fs-5" id="total-price">R$ 0,00</span>
+                        </div>
+                        <div class="text-muted small" id="total-summary"></div>
+                    </div>
+
+                    <button class="btn btn-reserve w-100 py-2" id="reserve-btn" onclick="submitBooking()" disabled>
+                        Reservar horários
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mt-5">
+        <div class="col-lg-7">
+            <h4 class="fw-bold mb-3">Avaliações</h4>
+            <div id="reviews-list" class="row g-3">
+                <div class="col-12 text-muted small">Carregando avaliações...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const API = '/api';
+    const arenaId = window.location.pathname.split('/').pop();
+
+    let courts = [];
+    let selectedCourt = null;
+    let selectedSlots = new Set(); // conjunto de horários selecionados, ex: {"19:00","20:00"}
+
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('booking-date').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('booking-date').min = new Date().toISOString().slice(0, 10);
+      document.getElementById('booking-date').addEventListener('change', loadAvailability);
+      loadArena();
+    });
+
+    async function loadArena() {
+      try {
+        const res = await fetch(`${API}/public/arenas/${arenaId}`);
+        if (!res.ok) throw new Error();
+        const arena = await res.json();
+
+        document.getElementById('arena-name').textContent = arena.name;
+        document.getElementById('arena-address').innerHTML =
+          `<i class="fa-solid fa-location-dot me-1"></i>${escHtml(arena.address)}`;
+        document.getElementById('arena-rating').innerHTML = arena.rating > 0
+          ? `<span class="stars"><i class="fa-solid fa-star"></i></span> ${arena.rating.toFixed(1)}`
+          : '<span class="text-white-50 small">Ainda sem avaliações</span>';
+
+        if (arena.imagePaths && arena.imagePaths.length > 0) {
+          document.getElementById('hero-banner').style.backgroundImage =
+            `url('/api/files/serve/${arena.imagePaths[0]}')`;
+        }
+
+        courts = await (await fetch(`${API}/courts/by-arena/${arenaId}`)).json();
+        renderCourts();
+        loadReviews();
+      } catch (e) {
+        document.getElementById('arena-name').textContent = 'Arena não encontrada';
+      }
+    }
+
+    async function loadReviews() {
+      const list = document.getElementById('reviews-list');
+      try {
+        const res = await fetch(`${API}/public/arenas/${arenaId}/reviews`);
+        const reviews = await res.json();
+        if (reviews.length === 0) {
+          list.innerHTML = '<div class="col-12 text-muted small">Ainda não há avaliações para esta arena.</div>';
+          return;
+        }
+        list.innerHTML = reviews.map(r => `
+          <div class="col-12">
+            <div class="review-card card p-3">
+              <div class="d-flex justify-content-between mb-1">
+                <strong class="small">${escHtml(r.clientName)}</strong>
+                <span class="stars small">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span>
+              </div>
+              <p class="small text-muted mb-0">${escHtml(r.comment || '')}</p>
+            </div>
+          </div>
+        `).join('');
+      } catch (e) {
+        list.innerHTML = '<div class="col-12 text-muted small">Erro ao carregar avaliações.</div>';
+      }
+    }
+
+    function renderCourts() {
+      const list = document.getElementById('courts-list');
+      if (courts.length === 0) {
+        list.innerHTML = '<div class="col-12 text-muted">Nenhuma quadra cadastrada ainda.</div>';
+        return;
+      }
+      list.innerHTML = courts.map(c => `
+        <div class="col-sm-6">
+          <div class="court-card p-3 h-100" id="court-${c.id}" onclick="selectCourt('${c.id}')">
+            <h6 class="fw-bold mb-1">${escHtml(c.name)}</h6>
+            <p class="small text-muted mb-1">${sportLabel(c.sportType)} · ${c.surfaceType}</p>
+            <p class="fw-bold mb-0" style="color:#005CEE;">R$ ${Number(c.pricePerHour).toFixed(2)}/hora</p>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function selectCourt(id) {
+      selectedCourt = courts.find(c => c.id === id);
+      selectedSlots.clear();
+      document.querySelectorAll('.court-card').forEach(el => el.classList.remove('selected'));
+      document.getElementById(`court-${id}`).classList.add('selected');
+      document.getElementById('selected-court-label').textContent = `${selectedCourt.name} — R$ ${Number(selectedCourt.pricePerHour).toFixed(2)}/h`;
+      updateTotal();
+      loadAvailability();
+    }
+
+    async function loadAvailability() {
+      const grid = document.getElementById('slots-grid');
+      if (!selectedCourt) {
+        grid.innerHTML = '<div class="col-12 text-muted small">Selecione uma quadra e uma data.</div>';
+        return;
+      }
+      const date = document.getElementById('booking-date').value;
+      grid.innerHTML = '<div class="col-12 text-muted small"><i class="fa-solid fa-spinner fa-spin me-2"></i>Carregando horários...</div>';
+
+      try {
+        const res = await fetch(`${API}/public/courts/${selectedCourt.id}/availability?date=${date}`);
+        const slots = await res.json();
+        selectedSlots.clear();
+        updateTotal();
+
+        grid.innerHTML = slots.map(s => `
+          <div class="col-3">
+            <button class="slot-btn w-100" ${s.available ? '' : 'disabled'}
+                    onclick="toggleSlot('${s.time}')" id="slot-${s.time}">
+              ${s.time}
+            </button>
+          </div>
+        `).join('');
+      } catch (e) {
+        grid.innerHTML = '<div class="col-12 text-danger small">Erro ao carregar horários.</div>';
+      }
+    }
+
+    /** Alterna a seleção de um horário (permite marcar vários horários seguidos, ex: 19h e 20h). */
+    function toggleSlot(time) {
+      if (selectedSlots.has(time)) {
+        selectedSlots.delete(time);
+      } else {
+        selectedSlots.add(time);
+      }
+      document.getElementById(`slot-${time}`).classList.toggle('selected', selectedSlots.has(time));
+      updateTotal();
+    }
+
+    /** Converte "HH:MM" em minutos desde 00:00, para comparar horários facilmente. */
+    function toMinutes(hhmm) {
+      const [h, m] = hhmm.split(':').map(Number);
+      return h * 60 + m;
+    }
+
+    /**
+     * Verifica se os horários selecionados formam uma sequência contínua,
+     * sem "buracos" (ex: 19h e 21h sem marcar 20h não é válido).
+     */
+    function getContiguousRange() {
+      if (selectedSlots.size === 0) return null;
+
+      const sorted = Array.from(selectedSlots).sort((a, b) => toMinutes(a) - toMinutes(b));
+      for (let i = 1; i < sorted.length; i++) {
+        if (toMinutes(sorted[i]) - toMinutes(sorted[i - 1]) !== 60) {
+          return { valid: false };
+        }
+      }
+
+      const [lastH, lastM] = sorted[sorted.length - 1].split(':').map(Number);
+      const endTime = `${String(lastH + 1).padStart(2, '0')}:${String(lastM).padStart(2, '0')}`;
+
+      return { valid: true, startTime: sorted[0], endTime, hours: sorted.length };
+    }
+
+    function updateTotal() {
+      const btn = document.getElementById('reserve-btn');
+      const range = getContiguousRange();
+
+      if (!selectedCourt || !range) {
+        document.getElementById('total-price').textContent = 'R$ 0,00';
+        document.getElementById('total-summary').textContent = '';
+        btn.disabled = true;
+        hideAlert();
+        return;
+      }
+
+      if (!range.valid) {
+        showAlert('Selecione horários seguidos (sem intervalos entre eles).');
+        document.getElementById('total-summary').textContent = '';
+        btn.disabled = true;
+        return;
+      }
+
+      hideAlert();
+      const total = Number(selectedCourt.pricePerHour) * range.hours;
+      document.getElementById('total-price').textContent = `R$ ${total.toFixed(2)}`;
+      document.getElementById('total-summary').textContent =
+        `${range.hours}h · ${range.startTime} às ${range.endTime}`;
+      btn.disabled = false;
+    }
+
+    async function submitBooking() {
+      hideAlert();
+      const token = localStorage.getItem('ng_token');
+      if (!token) {
+        window.location.href = '/login';
+        return;
+      }
+
+      const range = getContiguousRange();
+      if (!range || !range.valid) {
+        showAlert('Selecione ao menos um horário válido.');
+        return;
+      }
+
+      const payload = {
+        courtId: selectedCourt.id,
+        date: document.getElementById('booking-date').value,
+        startTime: range.startTime,
+        endTime: range.endTime,
+      };
+
+      const btn = document.getElementById('reserve-btn');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Reservando...';
+
+      try {
+        const res = await fetch(`${API}/bookings`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+          credentials: 'include',
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Erro ao reservar');
+
+        window.location.href = `/checkout/${data.id}`;
+      } catch (e) {
+        showAlert(e.message);
+        btn.disabled = false;
+        btn.textContent = 'Reservar horários';
+      }
+    }
+
+    function sportLabel(key) {
+      const map = {
+        FUTSAL: 'Futsal', FUTEBOL_CAMPO: 'Futebol de Campo', FUTEBOL_SINTETICO: 'Sintético',
+        VOLEI: 'Vôlei', VOLEI_AREIA: 'Vôlei de Areia', FUTEVOLEI: 'Futevôlei',
+        HANDEBOL: 'Handebol', BASQUETE: 'Basquete', BEACH_TENNIS: 'Beach Tênis',
+      };
+      return map[key] || key;
+    }
+    function escHtml(str) { return (str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+    function showAlert(msg) { const b=document.getElementById('alertBox'); b.textContent=msg; b.classList.remove('d-none'); }
+    function hideAlert() { document.getElementById('alertBox').classList.add('d-none'); }
+</script>
+</body>
+</html>

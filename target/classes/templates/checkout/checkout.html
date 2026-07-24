@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link rel="icon" type="image/png" href="/images/favicon.png"/>
+  <title>Pagamento — NextGame</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"/>
+  <style>
+    body { background:#f8fafc; min-height:100vh; display:flex; align-items:center; }
+    .checkout-card { max-width:460px; margin:auto; border-radius:20px; border:1px solid #e2e8f0; }
+    .qr-box { width:220px; height:220px; margin:auto; background:#fff; border:2px dashed #cbd5e1; border-radius:16px;
+               display:flex; align-items:center; justify-content:center; font-size:5rem; color:#0A192F; }
+    .pix-key { background:#f1f5f9; border-radius:10px; padding:10px 14px; font-family:monospace; font-size:.8rem; word-break:break-all; }
+    .btn-confirm { background:#005CEE; border:none; border-radius:12px; font-weight:700; height:46px; }
+    .btn-confirm:hover { background:#004BCC; }
+
+    /* Etapa de escolha do split de pagamento */
+    .method-option { border:1.5px solid #e2e8f0; border-radius:14px; padding:14px; cursor:pointer; transition:.15s; }
+    .method-option:hover { border-color:#94a3b8; }
+    .method-option.active { border-color:#0A192F; background:#f8fafc; }
+    .method-option img { height:22px; }
+    .split-input { border:1.5px solid #e2e8f0; border-radius:10px; height:44px; font-weight:600; }
+    .progress-split { height:10px; border-radius:6px; overflow:hidden; background:#fecaca; }
+    .progress-split .bar-paid { background:#16a34a; height:100%; transition:width .25s; }
+    .bank-icons img { height:18px; opacity:.85; }
+  </style>
+</head>
+<body>
+
+<div class="container py-4">
+  <div class="checkout-card card shadow-sm p-4">
+    <div class="text-center mb-3">
+      <div class="mb-2" style="width:60px;height:60px;background:#0A192F;border-radius:16px;display:flex;align-items:center;justify-content:center;margin:auto;">
+        <i class="fa-brands fa-pix text-white fs-3"></i>
+      </div>
+      <h4 class="fw-bold">Pagamento via PIX</h4>
+      <p class="text-muted small mb-0">Escaneie o QR Code ou copie a chave abaixo</p>
+    </div>
+
+    <div id="loading" class="text-center py-4">
+      <i class="fa-solid fa-spinner fa-spin fs-3 text-muted"></i>
+    </div>
+
+    <!-- Etapa 1: escolha de como pagar (100% Pix / 100% espécie / dividir) -->
+    <div id="split-step" class="d-none">
+      <div class="text-center mb-3">
+        <div class="text-muted small">Valor da reserva</div>
+        <div class="fs-3 fw-bold" style="color:#0A192F;" id="split-total">R$ 0,00</div>
+      </div>
+
+      <div class="d-flex gap-2 mb-3">
+        <div class="method-option flex-fill text-center active" data-mode="pix" onclick="selectMode('pix')">
+          <i class="fa-brands fa-pix fs-5 mb-1"></i>
+          <div class="small fw-600">100% Pix</div>
+        </div>
+        <div class="method-option flex-fill text-center" data-mode="cash" onclick="selectMode('cash')">
+          <i class="fa-solid fa-money-bill-wave fs-5 mb-1"></i>
+          <div class="small fw-600">100% Espécie</div>
+        </div>
+        <div class="method-option flex-fill text-center" data-mode="split" onclick="selectMode('split')">
+          <i class="fa-solid fa-scale-balanced fs-5 mb-1"></i>
+          <div class="small fw-600">Dividir</div>
+        </div>
+      </div>
+
+      <div id="split-fields" class="d-none mb-3">
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-600 text-success"><i class="fa-brands fa-pix me-1"></i>No Pix</label>
+            <input type="number" step="0.01" min="0" class="form-control split-input" id="input-pix">
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-600 text-danger"><i class="fa-solid fa-money-bill-wave me-1"></i>Em espécie</label>
+            <input type="number" step="0.01" min="0" class="form-control split-input" id="input-cash">
+          </div>
+        </div>
+        <input type="range" class="form-range" id="split-range" min="0" max="100" value="100">
+        <div id="split-error" class="small text-danger d-none">A soma precisa ser igual ao total da reserva.</div>
+      </div>
+
+      <div class="mb-3">
+        <div class="progress-split mb-1"><div class="bar-paid" id="split-bar" style="width:100%"></div></div>
+        <div class="d-flex justify-content-between small text-muted">
+          <span><i class="fa-solid fa-circle text-success me-1" style="font-size:.55rem;"></i><span id="split-pix-label">Pix R$ 0,00</span></span>
+          <span><span id="split-cash-label">Espécie R$ 0,00</span><i class="fa-solid fa-circle text-danger ms-1" style="font-size:.55rem;"></i></span>
+        </div>
+      </div>
+
+      <button class="btn btn-confirm text-white w-100" id="split-continue-btn" onclick="confirmSplit()">
+        Continuar <i class="fa-solid fa-arrow-right ms-2"></i>
+      </button>
+    </div>
+
+    <div id="content" class="d-none">
+      <div class="mb-3">
+        <div class="progress-split mb-1"><div class="bar-paid" id="pay-bar" style="width:0%"></div></div>
+        <div class="d-flex justify-content-between small text-muted">
+          <span id="pay-bar-paid-label">Pago R$ 0,00</span>
+          <span id="pay-bar-pending-label">Pendente R$ 0,00</span>
+        </div>
+      </div>
+
+      <div class="d-flex align-items-center mb-2 bank-icons gap-2 justify-content-center">
+        <img src="https://cdn.jsdelivr.net/gh/simple-icons/simple-icons/icons/pix.svg" alt="Pix" onerror="this.style.display='none'">
+        <span class="small text-muted">Pague com o app do seu banco</span>
+      </div>
+
+      <div class="qr-box mb-3"><i class="fa-solid fa-qrcode"></i></div>
+
+      <div class="text-center mb-3">
+        <div class="text-muted small">Valor a pagar agora (Pix)</div>
+        <div class="fs-3 fw-bold" style="color:#0A192F;" id="amount">R$ 0,00</div>
+      </div>
+
+      <label class="form-label small fw-600">Chave PIX (copia e cola)</label>
+      <div class="pix-key mb-1" id="pix-payload">—</div>
+      <button class="btn btn-sm btn-outline-secondary w-100 mb-3" onclick="copyPayload()">
+        <i class="fa-regular fa-copy me-1"></i>Copiar código
+      </button>
+
+      <button class="btn btn-confirm text-white w-100" id="confirm-btn" onclick="confirmPayment()">
+        <i class="fa-solid fa-check me-2"></i>Já paguei — confirmar
+      </button>
+
+      <p class="text-center text-muted small mt-3 mb-0" id="cash-note"></p>
+    </div>
+
+    <div id="cash-only" class="d-none text-center py-4">
+      <i class="fa-solid fa-money-bill-wave text-warning fs-1 mb-3"></i>
+      <h5 class="fw-bold">Pague na arena</h5>
+      <p class="text-muted">Sua reserva foi registrada. Pague <strong id="cash-only-amount">R$ 0,00</strong> em espécie diretamente na arena — um funcionário vai confirmar o recebimento.</p>
+      <a href="/minhas-reservas" class="btn btn-confirm text-white px-4 mt-2">Ver minhas reservas</a>
+    </div>
+
+    <div id="success" class="d-none text-center py-4">
+      <i class="fa-solid fa-circle-check text-success fs-1 mb-3"></i>
+      <h5 class="fw-bold" id="success-title">Pagamento confirmado!</h5>
+      <p class="text-muted" id="success-msg">Sua reserva foi paga com sucesso.</p>
+      <a href="/minhas-reservas" class="btn btn-confirm text-white px-4 mt-2">Ver minhas reservas</a>
+    </div>
+
+    <div id="error" class="d-none text-center py-4">
+      <i class="fa-solid fa-circle-exclamation text-danger fs-1 mb-3"></i>
+      <p class="text-muted" id="error-msg">Não foi possível carregar o pagamento.</p>
+      <a href="/" class="btn btn-outline-secondary px-4">Voltar</a>
+    </div>
+  </div>
+</div>
+
+<script src="/js/session-guard.js"></script>
+<script>
+  const API = '/api';
+  const bookingId = window.location.pathname.split('/').pop();
+  let pixData = null;
+  let totalPrice = 0;
+  let mode = 'pix'; // 'pix' | 'cash' | 'split'
+
+  document.addEventListener('DOMContentLoaded', loadBooking);
+
+  function authHeaders() {
+    const token = localStorage.getItem('ng_token');
+    return { 'Authorization': 'Bearer ' + token };
+  }
+
+  async function loadBooking() {
+    const token = localStorage.getItem('ng_token');
+    if (!token) { window.location.href = '/login'; return; }
+
+    try {
+      const res = await fetch(`${API}/bookings/${bookingId}`, { headers: authHeaders(), credentials: 'include' });
+      if (!res.ok) throw new Error('Não foi possível carregar a reserva');
+      const booking = await res.json();
+      totalPrice = Number(booking.totalPrice);
+
+      document.getElementById('split-total').textContent = 'R$ ' + totalPrice.toFixed(2);
+      document.getElementById('input-pix').value = totalPrice.toFixed(2);
+      document.getElementById('input-cash').value = '0.00';
+      document.getElementById('split-range').value = 100;
+      updateSplitPreview();
+
+      document.getElementById('loading').classList.add('d-none');
+      document.getElementById('split-step').classList.remove('d-none');
+    } catch (e) {
+      showError(e.message);
+    }
+  }
+
+  function selectMode(m) {
+    mode = m;
+    document.querySelectorAll('.method-option').forEach(el => el.classList.toggle('active', el.dataset.mode === m));
+    document.getElementById('split-fields').classList.toggle('d-none', m !== 'split');
+
+    if (m === 'pix') { document.getElementById('input-pix').value = totalPrice.toFixed(2); document.getElementById('input-cash').value = '0.00'; }
+    if (m === 'cash') { document.getElementById('input-pix').value = '0.00'; document.getElementById('input-cash').value = totalPrice.toFixed(2); }
+    if (m === 'split' && Number(document.getElementById('input-pix').value) === totalPrice) {
+      // ponto de partida razoável ao entrar no modo dividir: metade/metade
+      document.getElementById('input-pix').value = (totalPrice / 2).toFixed(2);
+      document.getElementById('input-cash').value = (totalPrice / 2).toFixed(2);
+      document.getElementById('split-range').value = 50;
+    }
+    updateSplitPreview();
+  }
+
+  document.getElementById('split-range').addEventListener('input', (e) => {
+    const pct = Number(e.target.value);
+    const pix = (totalPrice * pct / 100);
+    document.getElementById('input-pix').value = pix.toFixed(2);
+    document.getElementById('input-cash').value = (totalPrice - pix).toFixed(2);
+    updateSplitPreview();
+  });
+
+  ['input-pix', 'input-cash'].forEach(id => {
+    document.getElementById(id).addEventListener('input', () => {
+      const pix = Number(document.getElementById('input-pix').value) || 0;
+      document.getElementById('split-range').value = totalPrice > 0 ? Math.round(pix / totalPrice * 100) : 0;
+      updateSplitPreview();
+    });
+  });
+
+  function updateSplitPreview() {
+    const pix = Number(document.getElementById('input-pix').value) || 0;
+    const cash = Number(document.getElementById('input-cash').value) || 0;
+    const pct = totalPrice > 0 ? (pix / totalPrice * 100) : 100;
+    document.getElementById('split-bar').style.width = pct + '%';
+    document.getElementById('split-pix-label').textContent = 'Pix R$ ' + pix.toFixed(2);
+    document.getElementById('split-cash-label').textContent = 'Espécie R$ ' + cash.toFixed(2);
+
+    const valid = Math.abs((pix + cash) - totalPrice) < 0.01 && pix >= 0 && cash >= 0;
+    document.getElementById('split-error').classList.toggle('d-none', valid);
+    document.getElementById('split-continue-btn').disabled = !valid;
+  }
+
+  async function confirmSplit() {
+    const pix = Number(document.getElementById('input-pix').value) || 0;
+    const cash = Number(document.getElementById('input-cash').value) || 0;
+    const btn = document.getElementById('split-continue-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Enviando...';
+
+    try {
+      const res = await fetch(`${API}/bookings/${bookingId}/payment-split`, {
+        method: 'PUT',
+        headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ pixAmount: pix, cashAmount: cash }),
+      });
+      if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.message || 'Não foi possível definir a divisão do pagamento'); }
+
+      document.getElementById('split-step').classList.add('d-none');
+
+      if (pix <= 0) {
+        // 100% espécie: não há Pix a gerar, só aguardar confirmação na arena
+        document.getElementById('cash-only-amount').textContent = 'R$ ' + cash.toFixed(2);
+        document.getElementById('cash-only').classList.remove('d-none');
+      } else {
+        await generatePix(cash);
+      }
+    } catch (e) {
+      btn.disabled = false;
+      btn.innerHTML = 'Continuar <i class="fa-solid fa-arrow-right ms-2"></i>';
+      alert(e.message);
+    }
+  }
+
+  async function generatePix(cashPending) {
+    try {
+      const res = await fetch(`${API}/bookings/${bookingId}/pay-pix`, {
+        method: 'POST',
+        headers: authHeaders(),
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Não foi possível gerar o pagamento');
+      pixData = await res.json();
+
+      document.getElementById('amount').textContent = 'R$ ' + Number(pixData.amount).toFixed(2);
+      document.getElementById('pix-payload').textContent = pixData.qrCodePayload;
+
+      renderPayBar(0, cashPending);
+      document.getElementById('cash-note').textContent = cashPending > 0
+        ? `Após confirmar o Pix, ainda faltará pagar R$ ${cashPending.toFixed(2)} em espécie na arena.`
+        : 'Simulação: em produção o status seria atualizado automaticamente pelo banco.';
+
+      document.getElementById('content').classList.remove('d-none');
+    } catch (e) {
+      showError(e.message);
+    }
+  }
+
+  function renderPayBar(paid, pending) {
+    const total = paid + pending;
+    const pct = total > 0 ? (paid / total * 100) : 0;
+    document.getElementById('pay-bar').style.width = pct + '%';
+    document.getElementById('pay-bar-paid-label').textContent = 'Pago R$ ' + paid.toFixed(2);
+    document.getElementById('pay-bar-pending-label').textContent = 'Pendente R$ ' + pending.toFixed(2);
+  }
+
+  async function confirmPayment() {
+    const btn = document.getElementById('confirm-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Confirmando...';
+
+    try {
+      const res = await fetch(`${API}/bookings/${bookingId}/confirm-pix`, {
+        method: 'POST',
+        headers: authHeaders(),
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error();
+      const booking = await res.json();
+
+      document.getElementById('content').classList.add('d-none');
+
+      if (booking.cashAmount > 0 && !booking.cashConfirmed) {
+        renderPayBar(Number(booking.paidAmount), Number(booking.pendingAmount));
+        document.getElementById('success-title').textContent = 'Pix confirmado!';
+        document.getElementById('success-msg').textContent =
+          `Falta pagar R$ ${Number(booking.pendingAmount).toFixed(2)} em espécie na arena.`;
+      } else {
+        document.getElementById('success-title').textContent = 'Pagamento confirmado!';
+        document.getElementById('success-msg').textContent = 'Sua reserva foi paga com sucesso.';
+      }
+      document.getElementById('success').classList.remove('d-none');
+    } catch (e) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-check me-2"></i>Já paguei — confirmar';
+    }
+  }
+
+  function showError(msg) {
+    document.getElementById('loading').classList.add('d-none');
+    document.getElementById('error-msg').textContent = msg;
+    document.getElementById('error').classList.remove('d-none');
+  }
+
+  function copyPayload() {
+    navigator.clipboard.writeText(pixData.qrCodePayload);
+    const btn = event.currentTarget;
+    const original = btn.innerHTML;
+    btn.innerHTML = '<i class="fa-solid fa-check me-1"></i>Copiado!';
+    setTimeout(() => { btn.innerHTML = original; }, 1500);
+  }
+</script>
+</body>
+</html>

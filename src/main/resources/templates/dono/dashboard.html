@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link rel="icon" type="image/png" href="/images/favicon.png"/>
+  <title>Painel do Proprietário — NextGame</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"/>
+  <style>
+    body { background:#f8fafc; }
+    .topbar { background:#0A192F; }
+    .nav-pills .nav-link { color:#475569; font-weight:600; border-radius:10px; }
+    .nav-pills .nav-link.active { background:#005CEE; color:#fff; }
+    .card-metric { border-radius:16px; border:1px solid #e2e8f0; }
+    .metric-value { font-size:1.6rem; font-weight:800; color:#0A192F; }
+    .table-ng thead { background:#f1f5f9; }
+    .badge-status { font-size:.7rem; font-weight:700; padding:5px 10px; border-radius:999px; }
+    .status-pending{background:#fffbeb;color:#b45309;} .status-approved{background:#eff6ff;color:#1d4ed8;}
+    .status-rejected{background:#fef2f2;color:#b91c1c;}
+    .status-open{background:#fef2f2;color:#b91c1c;} .status-resolved{background:#eff6ff;color:#1d4ed8;}
+  </style>
+</head>
+<body>
+
+<nav class="topbar py-3 mb-4">
+  <div class="container-fluid px-3 px-md-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <a href="/" class="text-white text-decoration-none fw-bold"><i class="fa-solid fa-futbol me-2"></i>NextGame · Painel</a>
+    <a href="/" class="text-white-50 small text-decoration-none"><i class="fa-solid fa-right-from-bracket me-1"></i>Sair para o site</a>
+  </div>
+</nav>
+
+<div class="container-fluid px-3 px-md-4 pb-5">
+
+  <!-- Métricas rápidas -->
+  <div class="row g-3 mb-4" id="metrics-row">
+    <div class="col-12 text-muted"><i class="fa-solid fa-spinner fa-spin me-2"></i>Carregando métricas...</div>
+  </div>
+
+  <!-- Tabs -->
+  <ul class="nav nav-pills gap-2 mb-4 flex-wrap" id="ownerTabs">
+    <li class="nav-item"><button class="nav-link active" data-tab="arenas">Arenas</button></li>
+    <li class="nav-item"><button class="nav-link" data-tab="graficos">Gráficos</button></li>
+    <li class="nav-item"><button class="nav-link" data-tab="quadras">Quadras</button></li>
+    <li class="nav-item"><button class="nav-link" data-tab="reservas">Reservas</button></li>
+    <li class="nav-item"><button class="nav-link" data-tab="funcionarios">Funcionários</button></li>
+    <li class="nav-item"><button class="nav-link" data-tab="incidentes">Incidentes</button></li>
+  </ul>
+
+  <!-- ARENAS -->
+  <div class="tab-pane-ng" id="tab-arenas">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+      <h5 class="fw-bold mb-0">Minhas Arenas</h5>
+      <a href="/dono/nova-arena" class="btn btn-sm text-white" style="background:#005CEE;border-radius:8px;">
+        <i class="fa-solid fa-plus me-1"></i>Nova arena
+      </a>
+    </div>
+    <div class="row g-3" id="arenas-list"></div>
+  </div>
+
+  <!-- GRÁFICOS -->
+  <div class="tab-pane-ng d-none" id="tab-graficos">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+      <h5 class="fw-bold mb-0">Receita e Desempenho</h5>
+      <span class="small text-muted">Últimos 30 dias</span>
+    </div>
+    <div id="charts-empty" class="text-muted small d-none mb-3">Ainda não há dados suficientes para gerar os gráficos.</div>
+    <div class="row g-3">
+      <div class="col-lg-7">
+        <div class="card p-3 h-100" style="border-radius:16px;">
+          <div class="small text-muted fw-600 mb-2">Receita por dia</div>
+          <div style="position:relative;height:260px;"><canvas id="chart-revenue-day"></canvas></div>
+        </div>
+      </div>
+      <div class="col-lg-5">
+        <div class="card p-3 h-100" style="border-radius:16px;">
+          <div class="small text-muted fw-600 mb-2">Receita por modalidade</div>
+          <div style="position:relative;height:260px;"><canvas id="chart-revenue-sport"></canvas></div>
+        </div>
+      </div>
+      <div class="col-12">
+        <div class="card p-3" style="border-radius:16px;">
+          <div class="small text-muted fw-600 mb-2">Reservas por quadra</div>
+          <div style="position:relative;height:220px;"><canvas id="chart-court-usage"></canvas></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- QUADRAS -->
+  <div class="tab-pane-ng d-none" id="tab-quadras">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+      <h5 class="fw-bold mb-0">Quadras</h5>
+      <div class="d-flex gap-2">
+        <select class="form-select form-select-sm" id="quadra-arena-select" style="width:220px;max-width:100%;" onchange="loadCourts()"></select>
+        <button class="btn btn-sm text-white" style="background:#005CEE;border-radius:8px;" onclick="openCourtModal()">
+          <i class="fa-solid fa-plus me-1"></i>Nova quadra
+        </button>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-ng bg-white rounded-3 overflow-hidden">
+        <thead><tr><th>Nome</th><th>Modalidade</th><th>Piso</th><th>Preço/h</th><th>Status</th><th></th></tr></thead>
+        <tbody id="courts-table"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- RESERVAS -->
+  <div class="tab-pane-ng d-none" id="tab-reservas">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+      <h5 class="fw-bold mb-0">Reservas</h5>
+      <select class="form-select form-select-sm" id="reserva-arena-select" style="width:220px;max-width:100%;" onchange="loadBookings()"></select>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-ng bg-white rounded-3 overflow-hidden">
+        <thead><tr><th>Data</th><th>Horário</th><th>Cliente</th><th>Valor</th><th>Status</th><th>Pagamento</th><th></th></tr></thead>
+        <tbody id="bookings-table"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- FUNCIONÁRIOS -->
+  <div class="tab-pane-ng d-none" id="tab-funcionarios">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+      <h5 class="fw-bold mb-0">Funcionários</h5>
+      <div class="d-flex gap-2">
+        <select class="form-select form-select-sm" id="func-arena-select" style="width:220px;max-width:100%;" onchange="loadEmployees()"></select>
+        <button class="btn btn-sm text-white" style="background:#005CEE;border-radius:8px;" onclick="openEmployeeModal()">
+          <i class="fa-solid fa-plus me-1"></i>Novo funcionário
+        </button>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-ng bg-white rounded-3 overflow-hidden">
+        <thead><tr><th>Nome</th><th>E-mail</th><th>Telefone</th><th></th></tr></thead>
+        <tbody id="employees-table"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- INCIDENTES -->
+  <div class="tab-pane-ng d-none" id="tab-incidentes">
+    <h5 class="fw-bold mb-3">Incidentes reportados</h5>
+    <div class="row g-3" id="incidents-list"></div>
+  </div>
+
+</div>
+
+<!-- MODAL: Editar Arena -->
+<div class="modal fade" id="arenaModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content" style="border-radius:16px;">
+      <div class="modal-header"><h5 class="modal-title fw-bold">Editar Arena</h5>
+        <button class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <input type="hidden" id="arena-id"/>
+        <div id="arenaAlert" class="alert alert-danger d-none small"></div>
+        <div class="mb-2"><label class="form-label small fw-600">Nome</label>
+          <input class="form-control" id="arena-name"/></div>
+        <div class="mb-2"><label class="form-label small fw-600">Descrição</label>
+          <textarea class="form-control" id="arena-description" rows="2"></textarea></div>
+        <div class="mb-2"><label class="form-label small fw-600">Endereço</label>
+          <input class="form-control" id="arena-address"/></div>
+        <div class="row g-2 mb-2">
+          <div class="col-6"><label class="form-label small fw-600">Telefone</label>
+            <input class="form-control" id="arena-phone"/></div>
+          <div class="col-3"><label class="form-label small fw-600">Abre</label>
+            <input type="time" class="form-control" id="arena-opens"/></div>
+          <div class="col-3"><label class="form-label small fw-600">Fecha</label>
+            <input type="time" class="form-control" id="arena-closes"/></div>
+        </div>
+        <div class="mb-2"><label class="form-label small fw-600">Adicionar fotos</label>
+          <input type="file" class="form-control" id="arena-images" accept="image/jpeg,image/png,image/webp,image/gif" multiple/>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary w-100" style="background:#005CEE;border:none;" onclick="saveArena()">Salvar alterações</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Nova/Editar Quadra -->
+<div class="modal fade" id="courtModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content" style="border-radius:16px;">
+      <div class="modal-header"><h5 class="modal-title fw-bold" id="courtModalTitle">Nova Quadra</h5>
+        <button class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <input type="hidden" id="court-id"/>
+        <div id="courtAlert" class="alert alert-danger d-none small"></div>
+        <div class="mb-2"><label class="form-label small fw-600">Nome</label>
+          <input class="form-control" id="court-name"/></div>
+        <div class="mb-2"><label class="form-label small fw-600">Modalidade</label>
+          <select class="form-select" id="court-sport">
+            <option value="FUTSAL">Futsal</option><option value="FUTEBOL_CAMPO">Futebol de Campo</option>
+            <option value="FUTEBOL_SINTETICO">Sintético</option><option value="VOLEI">Vôlei</option>
+            <option value="VOLEI_AREIA">Vôlei de Areia</option><option value="FUTEVOLEI">Futevôlei</option>
+            <option value="HANDEBOL">Handebol</option><option value="BASQUETE">Basquete</option>
+            <option value="BEACH_TENNIS">Beach Tênis</option>
+          </select></div>
+        <div class="mb-2"><label class="form-label small fw-600">Piso</label>
+          <select class="form-select" id="court-surface">
+            <option value="AREIA">Areia</option><option value="SALAO">Salão</option>
+            <option value="SINTETICO">Sintético</option><option value="CAMPO">Campo</option>
+          </select></div>
+        <div class="mb-2"><label class="form-label small fw-600">Preço por hora (R$)</label>
+          <input type="number" step="0.01" class="form-control" id="court-price"/></div>
+        <div class="mb-2"><label class="form-label small fw-600">Capacidade</label>
+          <input type="number" class="form-control" id="court-capacity" value="10"/></div>
+        <div class="mb-2"><label class="form-label small fw-600">Fotos da quadra</label>
+          <input type="file" class="form-control" id="court-images" accept="image/jpeg,image/png,image/webp,image/gif" multiple/>
+          <div class="form-text">Novas fotos são adicionadas às já existentes.</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary w-100" style="background:#005CEE;border:none;" onclick="saveCourt()">Salvar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Novo Funcionário -->
+<div class="modal fade" id="employeeModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content" style="border-radius:16px;">
+      <div class="modal-header"><h5 class="modal-title fw-bold">Novo Funcionário</h5>
+        <button class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div id="employeeAlert" class="alert alert-danger d-none small"></div>
+        <div class="mb-2"><label class="form-label small fw-600">Nome</label><input class="form-control" id="emp-name"/></div>
+        <div class="mb-2"><label class="form-label small fw-600">E-mail</label><input type="email" class="form-control" id="emp-email"/></div>
+        <div class="mb-2"><label class="form-label small fw-600">CPF</label><input class="form-control" id="emp-cpf"/></div>
+        <div class="mb-2"><label class="form-label small fw-600">Telefone</label><input class="form-control" id="emp-phone"/></div>
+        <div class="mb-2"><label class="form-label small fw-600">Senha inicial</label><input type="password" class="form-control" id="emp-password"/></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary w-100" style="background:#005CEE;border:none;" onclick="saveEmployee()">Salvar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="/js/session-guard.js"></script>
+<script>
+  const API = '/api';
+  let token = null;
+  let myArenas = [];
+
+  const STATUS_LABEL = { PENDING:'Pendente', CONFIRMED:'Confirmada', PAID:'Paga', CANCELLED:'Cancelada', COMPLETED:'Concluída', NO_SHOW:'Não compareceu' };
+
+  document.addEventListener('DOMContentLoaded', async () => {
+    token = localStorage.getItem('ng_token');
+    if (!token) { window.location.href = '/login'; return; }
+
+    setupTabs();
+    await loadMetrics();
+    await loadArenas();
+  });
+
+  function setupTabs() {
+    document.querySelectorAll('#ownerTabs .nav-link').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#ownerTabs .nav-link').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelectorAll('.tab-pane-ng').forEach(p => p.classList.add('d-none'));
+        document.getElementById('tab-' + btn.dataset.tab).classList.remove('d-none');
+
+        if (btn.dataset.tab === 'graficos') renderCharts();
+        if (btn.dataset.tab === 'quadras') loadCourts();
+        if (btn.dataset.tab === 'reservas') loadBookings();
+        if (btn.dataset.tab === 'funcionarios') loadEmployees();
+        if (btn.dataset.tab === 'incidentes') loadIncidents();
+      });
+    });
+  }
+
+  function authHeaders(json) {
+    const h = { 'Authorization': 'Bearer ' + token };
+    if (json) h['Content-Type'] = 'application/json';
+    return h;
+  }
+
+  // ── Métricas ────────────────────────────────────────────
+  let lastSummary = null;
+  let ownerCharts = {};
+
+  async function loadMetrics() {
+    try {
+      const res = await fetch(`${API}/dashboard/owner-summary?days=30`, { headers: authHeaders(), credentials: 'include' });
+      const d = await res.json();
+      lastSummary = d;
+      document.getElementById('metrics-row').innerHTML = `
+        <div class="col-sm-6 col-lg-3"><div class="card-metric card p-3"><div class="text-muted small">Receita (30d)</div>
+          <div class="metric-value">R$ ${Number(d.totalRevenue).toFixed(2)}</div></div></div>
+        <div class="col-sm-6 col-lg-3"><div class="card-metric card p-3"><div class="text-muted small">Reservas</div>
+          <div class="metric-value">${d.totalBookings}</div></div></div>
+        <div class="col-sm-6 col-lg-3"><div class="card-metric card p-3"><div class="text-muted small">Taxa de confirmação</div>
+          <div class="metric-value">${d.occupancyRate.toFixed(0)}%</div></div></div>
+        <div class="col-sm-6 col-lg-3"><div class="card-metric card p-3"><div class="text-muted small">Incidentes abertos</div>
+          <div class="metric-value">${d.openIncidents}</div></div></div>
+      `;
+    } catch (e) {
+      document.getElementById('metrics-row').innerHTML = '<div class="col-12 text-muted small">Erro ao carregar métricas.</div>';
+    }
+  }
+
+  /** Renderiza os gráficos de receita/desempenho a partir do owner-summary já carregado. */
+  function renderCharts() {
+    if (!lastSummary) return;
+    const noData = !lastSummary.revenueByDay?.length && !lastSummary.revenueBySport?.length && !lastSummary.courtUsage?.length;
+    document.getElementById('charts-empty').classList.toggle('d-none', !noData);
+    if (noData) return;
+
+    const brandNavy = '#0A192F', brandBlue = '#005CEE', brandAmber = '#F5A623';
+    const palette = [brandNavy, brandBlue, brandAmber, '#7C3AED', '#0EA5E9', '#94A3B8', '#DB2777', '#0891B2'];
+
+    ['day', 'sport', 'court'].forEach(k => { if (ownerCharts[k]) { ownerCharts[k].destroy(); delete ownerCharts[k]; } });
+
+    ownerCharts.day = new Chart(document.getElementById('chart-revenue-day'), {
+      type: 'line',
+      data: {
+        labels: lastSummary.revenueByDay.map(p => fmtDate(p.date)),
+        datasets: [{
+          label: 'Receita',
+          data: lastSummary.revenueByDay.map(p => p.revenue),
+          borderColor: brandBlue, backgroundColor: 'rgba(0,92,238,.12)',
+          fill: true, tension: .3, pointRadius: 2,
+        }],
+      },
+      options: {
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => 'R$ ' + Number(ctx.raw).toFixed(2) } } },
+        scales: { y: { beginAtZero: true, ticks: { callback: (v) => 'R$ ' + v } } },
+      },
+    });
+
+    ownerCharts.sport = new Chart(document.getElementById('chart-revenue-sport'), {
+      type: 'pie',
+      data: {
+        labels: lastSummary.revenueBySport.map(p => sportLabel(p.sport)),
+        datasets: [{ data: lastSummary.revenueBySport.map(p => p.revenue), backgroundColor: palette }],
+      },
+      options: {
+        plugins: {
+          legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
+          tooltip: { callbacks: { label: (ctx) => `${ctx.label}: R$ ${Number(ctx.raw).toFixed(2)}` } },
+        },
+      },
+    });
+
+    ownerCharts.court = new Chart(document.getElementById('chart-court-usage'), {
+      type: 'bar',
+      data: {
+        labels: lastSummary.courtUsage.map(p => p.courtName),
+        datasets: [{ label: 'Reservas', data: lastSummary.courtUsage.map(p => p.bookings), backgroundColor: brandBlue, borderRadius: 6 }],
+      },
+      options: {
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } },
+      },
+    });
+  }
+
+  // ── Arenas ──────────────────────────────────────────────
+  async function loadArenas() {
+    const res = await fetch(`${API}/arenas/mine`, { headers: authHeaders(), credentials: 'include' });
+    myArenas = await res.json();
+
+    document.getElementById('arenas-list').innerHTML = myArenas.length === 0
+      ? '<div class="col-12 text-muted">Nenhuma arena cadastrada. <a href="/dono/nova-arena">Cadastre a primeira</a>.</div>'
+      : myArenas.map(a => `
+        <div class="col-md-6 col-lg-4">
+          <div class="card p-3 h-100" style="border-radius:16px;">
+            <div class="d-flex justify-content-between mb-2">
+              <h6 class="fw-bold mb-0">${escHtml(a.name)}</h6>
+              <span class="badge-status status-${a.status.toLowerCase()}">${statusLabel(a.status)}</span>
+            </div>
+            <p class="small text-muted mb-2"><i class="fa-solid fa-location-dot me-1"></i>${escHtml(a.address)}</p>
+            <button class="btn btn-sm btn-outline-secondary" onclick='openArenaModal(${JSON.stringify(a)})'>
+              <i class="fa-solid fa-pen me-1"></i>Editar
+            </button>
+          </div>
+        </div>
+      `).join('');
+
+    // Popula os selects usados nas outras abas
+    const options = myArenas.map(a => `<option value="${a.id}">${escHtml(a.name)}</option>`).join('');
+    ['quadra-arena-select', 'reserva-arena-select', 'func-arena-select'].forEach(id => {
+      document.getElementById(id).innerHTML = options || '<option value="">Nenhuma arena</option>';
+    });
+  }
+
+  // ── Editar Arena ────────────────────────────────────────
+  let existingArenaImages = {};
+
+  function openArenaModal(arena) {
+    document.getElementById('arenaAlert').classList.add('d-none');
+    document.getElementById('arena-images').value = '';
+    document.getElementById('arena-id').value = arena.id;
+    document.getElementById('arena-name').value = arena.name;
+    document.getElementById('arena-description').value = arena.description || '';
+    document.getElementById('arena-address').value = arena.address;
+    document.getElementById('arena-phone').value = arena.phone || '';
+    document.getElementById('arena-opens').value = (arena.opensAt || '06:00').slice(0,5);
+    document.getElementById('arena-closes').value = (arena.closesAt || '23:00').slice(0,5);
+    existingArenaImages[arena.id] = arena.imagePaths || [];
+    new bootstrap.Modal(document.getElementById('arenaModal')).show();
+  }
+
+  async function saveArena() {
+    const id = document.getElementById('arena-id').value;
+    let newImages = [];
+    try {
+      newImages = await uploadFiles(document.getElementById('arena-images').files);
+    } catch (e) {
+      const b = document.getElementById('arenaAlert'); b.textContent = e.message; b.classList.remove('d-none');
+      return;
+    }
+
+    const payload = {
+      name: document.getElementById('arena-name').value.trim(),
+      description: document.getElementById('arena-description').value.trim() || null,
+      address: document.getElementById('arena-address').value.trim(),
+      phone: document.getElementById('arena-phone').value.trim() || null,
+      paymentMethods: ['pix'],
+      opensAt: document.getElementById('arena-opens').value + ':00',
+      closesAt: document.getElementById('arena-closes').value + ':00',
+      imagePaths: [...(existingArenaImages[id] || []), ...newImages],
+    };
+
+    try {
+      const res = await fetch(`${API}/arenas/${id}`, { method:'PUT', headers: authHeaders(true), credentials:'include', body: JSON.stringify(payload) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Erro ao salvar arena');
+      bootstrap.Modal.getInstance(document.getElementById('arenaModal')).hide();
+      loadArenas();
+    } catch (e) {
+      const b = document.getElementById('arenaAlert'); b.textContent = e.message; b.classList.remove('d-none');
+    }
+  }
+
+  // ── Quadras ─────────────────────────────────────────────
+  async function loadCourts() {
+    const arenaId = document.getElementById('quadra-arena-select').value;
+    if (!arenaId) { document.getElementById('courts-table').innerHTML = ''; return; }
+
+    const res = await fetch(`${API}/courts/by-arena/${arenaId}`, { headers: authHeaders(), credentials: 'include' });
+    const courts = await res.json();
+    courts.forEach(c => { existingCourtImages[c.id] = c.imagePaths || []; });
+
+    document.getElementById('courts-table').innerHTML = courts.map(c => `
+      <tr>
+        <td>${escHtml(c.name)}</td><td>${sportLabel(c.sportType)}</td><td>${c.surfaceType}</td>
+        <td>R$ ${Number(c.pricePerHour).toFixed(2)}</td>
+        <td>${c.active ? '<span class="badge-status status-approved">Ativa</span>' : '<span class="badge-status status-rejected">Inativa</span>'}</td>
+        <td>
+          <button class="btn btn-sm btn-outline-secondary me-1" onclick='openCourtModal(${JSON.stringify(c)})'><i class="fa-solid fa-pen"></i></button>
+          <button class="btn btn-sm btn-outline-danger" onclick="deleteCourt('${c.id}')"><i class="fa-solid fa-trash"></i></button>
+        </td>
+      </tr>
+    `).join('') || '<tr><td colspan="6" class="text-muted text-center py-3">Nenhuma quadra cadastrada.</td></tr>';
+  }
+
+  function openCourtModal(court) {
+    if (!document.getElementById('quadra-arena-select').value) { alert('Cadastre uma arena primeiro.'); return; }
+
+    document.getElementById('courtAlert').classList.add('d-none');
+    document.getElementById('court-images').value = '';
+
+    if (court && court.id) {
+      document.getElementById('courtModalTitle').textContent = 'Editar Quadra';
+      document.getElementById('court-id').value = court.id;
+      document.getElementById('court-name').value = court.name;
+      document.getElementById('court-sport').value = court.sportType;
+      document.getElementById('court-surface').value = court.surfaceType;
+      document.getElementById('court-price').value = court.pricePerHour;
+      document.getElementById('court-capacity').value = court.capacity;
+    } else {
+      document.getElementById('courtModalTitle').textContent = 'Nova Quadra';
+      document.getElementById('court-id').value = '';
+      document.getElementById('court-name').value = '';
+      document.getElementById('court-sport').value = 'FUTSAL';
+      document.getElementById('court-surface').value = 'SALAO';
+      document.getElementById('court-price').value = '';
+      document.getElementById('court-capacity').value = 10;
+    }
+    new bootstrap.Modal(document.getElementById('courtModal')).show();
+  }
+
+  async function saveCourt() {
+    const arenaId = document.getElementById('quadra-arena-select').value;
+    const courtId = document.getElementById('court-id').value;
+
+    let newImagePaths = [];
+    try {
+      newImagePaths = await uploadFiles(document.getElementById('court-images').files);
+    } catch (e) {
+      const b = document.getElementById('courtAlert'); b.textContent = e.message; b.classList.remove('d-none');
+      return;
+    }
+
+    const payload = {
+      name: document.getElementById('court-name').value.trim(),
+      sportType: document.getElementById('court-sport').value,
+      surfaceType: document.getElementById('court-surface').value,
+      pricePerHour: parseFloat(document.getElementById('court-price').value),
+      capacity: parseInt(document.getElementById('court-capacity').value) || 10,
+    };
+
+    // Ao editar, preserva as imagens já existentes e acrescenta as novas
+    if (courtId && existingCourtImages[courtId]) {
+      payload.imagePaths = [...existingCourtImages[courtId], ...newImagePaths];
+    } else if (newImagePaths.length > 0) {
+      payload.imagePaths = newImagePaths;
+    }
+
+    try {
+      const url = courtId ? `${API}/courts/${courtId}` : `${API}/courts/${arenaId}`;
+      const method = courtId ? 'PUT' : 'POST';
+      const res = await fetch(url, { method, headers: authHeaders(true), credentials:'include', body: JSON.stringify(payload) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Erro ao salvar quadra');
+      bootstrap.Modal.getInstance(document.getElementById('courtModal')).hide();
+      loadCourts();
+    } catch (e) {
+      const b = document.getElementById('courtAlert'); b.textContent = e.message; b.classList.remove('d-none');
+    }
+  }
+
+  /** Envia arquivos para /api/files/upload e retorna os paths salvos. */
+  async function uploadFiles(fileList) {
+    const files = Array.from(fileList || []);
+    const paths = [];
+    for (const file of files) {
+      const form = new FormData();
+      form.append('file', file);
+      const res = await fetch(`${API}/files/upload`, { method:'POST', headers: authHeaders(), credentials:'include', body: form });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || `Erro ao enviar ${file.name}`);
+      paths.push(data.path);
+    }
+    return paths;
+  }
+
+  // Guarda as imagens já existentes de cada quadra, por id, para não perdê-las ao editar
+  let existingCourtImages = {};
+
+  async function deleteCourt(id) {
+    if (!confirm('Excluir esta quadra?')) return;
+    await fetch(`${API}/courts/${id}`, { method:'DELETE', headers: authHeaders(), credentials:'include' });
+    loadCourts();
+  }
+
+  // ── Reservas ────────────────────────────────────────────
+  async function loadBookings() {
+    const arenaId = document.getElementById('reserva-arena-select').value;
+    if (!arenaId) { document.getElementById('bookings-table').innerHTML = ''; return; }
+
+    const res = await fetch(`${API}/bookings/by-arena/${arenaId}`, { headers: authHeaders(), credentials: 'include' });
+    const bookings = await res.json();
+
+    document.getElementById('bookings-table').innerHTML = bookings.map(b => `
+      <tr>
+        <td>${fmtDate(b.date)}</td><td>${b.startTime} - ${b.endTime}</td>
+        <td>${b.clientId.slice(0,8)}</td><td>R$ ${Number(b.totalPrice).toFixed(2)}</td>
+        <td><span class="badge-status status-${b.status === 'PAID' || b.status === 'CONFIRMED' ? 'approved' : b.status === 'CANCELLED' ? 'rejected' : 'pending'}">${STATUS_LABEL[b.status]}</span></td>
+        <td>${b.paymentStatus}</td>
+        <td>
+          <select class="form-select form-select-sm" onchange="updateBookingStatus('${b.id}', this.value)" style="width:130px;">
+            <option value="">Alterar...</option>
+            <option value="CONFIRMED">Confirmar</option>
+            <option value="COMPLETED">Concluir</option>
+            <option value="NO_SHOW">Não compareceu</option>
+            <option value="CANCELLED">Cancelar</option>
+          </select>
+        </td>
+      </tr>
+    `).join('') || '<tr><td colspan="7" class="text-muted text-center py-3">Nenhuma reserva.</td></tr>';
+  }
+
+  async function updateBookingStatus(id, status) {
+    if (!status) return;
+    await fetch(`${API}/bookings/${id}/status`, { method:'PUT', headers: authHeaders(true), credentials:'include', body: JSON.stringify({ status }) });
+    loadBookings();
+  }
+
+  // ── Funcionários ────────────────────────────────────────
+  async function loadEmployees() {
+    const arenaId = document.getElementById('func-arena-select').value;
+    if (!arenaId) { document.getElementById('employees-table').innerHTML = ''; return; }
+
+    const res = await fetch(`${API}/employees/by-arena/${arenaId}`, { headers: authHeaders(), credentials: 'include' });
+    const employees = await res.json();
+
+    document.getElementById('employees-table').innerHTML = employees.map(e => `
+      <tr>
+        <td>${escHtml(e.name)}</td><td>${escHtml(e.email)}</td><td>${escHtml(e.phone || '—')}</td>
+        <td><button class="btn btn-sm btn-outline-danger" onclick="deactivateEmployee('${e.id}')"><i class="fa-solid fa-user-slash"></i></button></td>
+      </tr>
+    `).join('') || '<tr><td colspan="4" class="text-muted text-center py-3">Nenhum funcionário.</td></tr>';
+  }
+
+  function openEmployeeModal() {
+    if (!document.getElementById('func-arena-select').value) { alert('Cadastre uma arena primeiro.'); return; }
+    new bootstrap.Modal(document.getElementById('employeeModal')).show();
+  }
+
+  async function saveEmployee() {
+    const payload = {
+      name: document.getElementById('emp-name').value.trim(),
+      email: document.getElementById('emp-email').value.trim(),
+      cpf: document.getElementById('emp-cpf').value.trim(),
+      phone: document.getElementById('emp-phone').value.trim(),
+      password: document.getElementById('emp-password').value,
+      arenaId: document.getElementById('func-arena-select').value,
+    };
+    try {
+      const res = await fetch(`${API}/employees`, { method:'POST', headers: authHeaders(true), credentials:'include', body: JSON.stringify(payload) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Erro ao cadastrar funcionário');
+      bootstrap.Modal.getInstance(document.getElementById('employeeModal')).hide();
+      loadEmployees();
+    } catch (e) {
+      const b = document.getElementById('employeeAlert'); b.textContent = e.message; b.classList.remove('d-none');
+    }
+  }
+
+  async function deactivateEmployee(id) {
+    if (!confirm('Desativar este funcionário?')) return;
+    await fetch(`${API}/employees/${id}`, { method:'DELETE', headers: authHeaders(), credentials:'include' });
+    loadEmployees();
+  }
+
+  // ── Incidentes ──────────────────────────────────────────
+  async function loadIncidents() {
+    const res = await fetch(`${API}/incidents/owner-inbox`, { headers: authHeaders(), credentials: 'include' });
+    const incidents = await res.json();
+
+    document.getElementById('incidents-list').innerHTML = incidents.map(i => `
+      <div class="col-md-6">
+        <div class="card p-3" style="border-radius:16px;">
+          <div class="d-flex justify-content-between mb-1">
+            <h6 class="fw-bold mb-0">${escHtml(i.title)}</h6>
+            <span class="badge-status status-${i.status.toLowerCase()}">${i.status === 'OPEN' ? 'Aberto' : 'Resolvido'}</span>
+          </div>
+          <p class="small text-muted mb-2">${escHtml(i.description || '')}</p>
+          <p class="small mb-2"><strong>Reportado por:</strong> ${escHtml(i.reporterName)}</p>
+          ${i.status === 'OPEN' ? `<button class="btn btn-sm btn-outline-primary" onclick="resolveIncident('${i.id}')">Marcar como resolvido</button>` : ''}
+        </div>
+      </div>
+    `).join('') || '<div class="col-12 text-muted">Nenhum incidente reportado.</div>';
+  }
+
+  async function resolveIncident(id) {
+    const notes = prompt('Notas de resolução (opcional):') || '';
+    await fetch(`${API}/incidents/${id}/resolve`, { method:'PUT', headers: authHeaders(true), credentials:'include', body: JSON.stringify({ resolutionNotes: notes }) });
+    loadIncidents();
+  }
+
+  // ── Helpers ─────────────────────────────────────────────
+  function statusLabel(s) { return { PENDING:'Pendente', APPROVED:'Aprovada', REJECTED:'Rejeitada' }[s] || s; }
+  function sportLabel(k) {
+    const map = { FUTSAL:'Futsal', FUTEBOL_CAMPO:'Futebol de Campo', FUTEBOL_SINTETICO:'Sintético', VOLEI:'Vôlei',
+      VOLEI_AREIA:'Vôlei de Areia', FUTEVOLEI:'Futevôlei', HANDEBOL:'Handebol', BASQUETE:'Basquete', BEACH_TENNIS:'Beach Tênis' };
+    return map[k] || k;
+  }
+  function fmtDate(iso) { const [y,m,d] = iso.split('-'); return `${d}/${m}/${y}`; }
+  function escHtml(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+</script>
+</body>
+</html>

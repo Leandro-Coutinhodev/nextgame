@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link rel="icon" type="image/png" href="/images/favicon.png"/>
+  <title>Painel do Funcionário — NextGame</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"/>
+  <style>
+    body { background:#f8fafc; }
+    .topbar { background:#0A192F; }
+    .booking-row { border-radius:14px; border:1px solid #e2e8f0; }
+    .badge-status { font-size:.72rem; font-weight:700; padding:5px 12px; border-radius:999px; }
+    .status-pending{background:#fffbeb;color:#b45309;} .status-confirmed{background:#eff6ff;color:#1d4ed8;}
+    .status-paid{background:#eff6ff;color:#1d4ed8;} .status-cancelled{background:#fef2f2;color:#b91c1c;}
+    .status-completed{background:#f1f5f9;color:#475569;} .status-no_show{background:#fef2f2;color:#b91c1c;}
+    .incident-card { border-radius:14px; border:1px solid #e2e8f0; }
+  </style>
+</head>
+<body>
+
+<nav class="topbar py-3 mb-4">
+  <div class="container d-flex justify-content-between align-items-center">
+    <a href="/" class="text-white text-decoration-none fw-bold"><i class="fa-solid fa-futbol me-2"></i>NextGame · Funcionário</a>
+    <a href="/" class="text-white-50 small text-decoration-none"><i class="fa-solid fa-right-from-bracket me-1"></i>Sair para o site</a>
+  </div>
+</nav>
+
+<div class="container pb-5">
+
+  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <h4 class="fw-bold mb-0" style="color:#0A192F;">Reservas de hoje</h4>
+    <button class="btn btn-sm text-white" style="background:#dc2626;border-radius:8px;" onclick="openIncidentModal()">
+      <i class="fa-solid fa-triangle-exclamation me-1"></i>Reportar incidente
+    </button>
+  </div>
+
+  <div id="bookings-loading" class="text-center py-4 text-muted"><i class="fa-solid fa-spinner fa-spin fs-3"></i></div>
+  <div id="bookings-list" class="row g-3 mb-5"></div>
+
+  <h4 class="fw-bold mb-3" style="color:#0A192F;">Meus incidentes reportados</h4>
+  <div id="incidents-list" class="row g-3"></div>
+
+</div>
+
+<!-- MODAL: Reportar Incidente -->
+<div class="modal fade" id="incidentModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content" style="border-radius:16px;">
+      <div class="modal-header"><h5 class="modal-title fw-bold">Reportar Incidente</h5>
+        <button class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div id="incidentAlert" class="alert alert-danger d-none small"></div>
+        <div class="mb-2"><label class="form-label small fw-600">Título</label>
+          <input class="form-control" id="inc-title" placeholder="Ex: Rede da quadra 2 rasgada"/></div>
+        <div class="mb-2"><label class="form-label small fw-600">Descrição</label>
+          <textarea class="form-control" id="inc-desc" rows="3"></textarea></div>
+        <div class="row g-2 mb-2">
+          <div class="col-6"><label class="form-label small fw-600">Severidade</label>
+            <select class="form-select" id="inc-severity">
+              <option value="LOW">Baixa</option><option value="MEDIUM" selected>Média</option><option value="HIGH">Alta</option>
+            </select></div>
+          <div class="col-6"><label class="form-label small fw-600">Categoria</label>
+            <select class="form-select" id="inc-category">
+              <option value="MANUTENCAO">Manutenção</option><option value="MATERIAL">Material</option>
+              <option value="LIMPEZA">Limpeza</option><option value="SEGURANCA">Segurança</option><option value="OUTRO">Outro</option>
+            </select></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary w-100" style="background:#dc2626;border:none;" onclick="submitIncident()">Enviar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/js/session-guard.js"></script>
+<script>
+  const API = '/api';
+  let token = null;
+  let myArenaId = null;
+
+  const STATUS_LABEL = { PENDING:'Pendente', CONFIRMED:'Confirmada', PAID:'Paga', CANCELLED:'Cancelada', COMPLETED:'Concluída', NO_SHOW:'Não compareceu' };
+
+  document.addEventListener('DOMContentLoaded', async () => {
+    token = localStorage.getItem('ng_token');
+    if (!token) { window.location.href = '/login'; return; }
+
+    const me = await (await fetch(`${API}/auth/me`, { headers: authHeaders(), credentials:'include' })).json();
+    myArenaId = me.employerArenaId;
+
+    if (!myArenaId) {
+      document.getElementById('bookings-loading').innerHTML =
+        '<p class="text-muted">Você ainda não está vinculado a nenhuma arena. Fale com o proprietário.</p>';
+      return;
+    }
+
+    loadTodayBookings();
+    loadMyIncidents();
+  });
+
+  function authHeaders(json) {
+    const h = { 'Authorization': 'Bearer ' + token };
+    if (json) h['Content-Type'] = 'application/json';
+    return h;
+  }
+
+  async function loadTodayBookings() {
+    const today = new Date().toISOString().slice(0, 10);
+    const res = await fetch(`${API}/bookings/by-arena/${myArenaId}?date=${today}`, { headers: authHeaders(), credentials:'include' });
+    const bookings = await res.json();
+
+    document.getElementById('bookings-loading').classList.add('d-none');
+
+    document.getElementById('bookings-list').innerHTML = bookings.map(b => `
+      <div class="col-md-6">
+        <div class="booking-row card p-3 h-100">
+          <div class="d-flex justify-content-between mb-2">
+            <h6 class="fw-bold mb-0"><i class="fa-regular fa-clock me-1"></i>${b.startTime} - ${b.endTime}</h6>
+            <span class="badge-status status-${b.status.toLowerCase()}">${STATUS_LABEL[b.status]}</span>
+          </div>
+          <p class="small text-muted mb-2">Cliente: ${b.clientId.slice(0,8)}</p>
+          ${paymentInfoHtml(b)}
+          <select class="form-select form-select-sm mt-2" onchange="updateStatus('${b.id}', this.value)">
+            <option value="">Alterar status...</option>
+            <option value="CONFIRMED">Confirmar</option>
+            <option value="COMPLETED">Concluir</option>
+            <option value="NO_SHOW">Não compareceu</option>
+            <option value="CANCELLED">Cancelar</option>
+          </select>
+        </div>
+      </div>
+    `).join('') || '<div class="col-12 text-muted">Nenhuma reserva para hoje.</div>';
+  }
+
+  /** Resumo Pix/espécie de uma reserva, com botão de confirmação quando há espécie pendente. */
+  function paymentInfoHtml(b) {
+    const pix = Number(b.pixAmount || 0);
+    const cash = Number(b.cashAmount || 0);
+    if (pix === 0 && cash === 0) return '';
+
+    const pixBadge = pix > 0
+      ? `<span class="small ${b.pixPaid ? 'text-primary' : 'text-muted'}"><i class="fa-brands fa-pix me-1"></i>R$ ${pix.toFixed(2)} ${b.pixPaid ? '(pago)' : '(pendente)'}</span>`
+      : '';
+    const cashBadge = cash > 0
+      ? `<span class="small ${b.cashConfirmed ? 'text-primary' : 'text-danger'}"><i class="fa-solid fa-money-bill-wave ms-2 me-1"></i>R$ ${cash.toFixed(2)} ${b.cashConfirmed ? '(recebido)' : '(a receber na arena)'}</span>`
+      : '';
+    const confirmBtn = (cash > 0 && !b.cashConfirmed)
+      ? `<button class="btn btn-sm btn-outline-primary w-100 mt-1" onclick="confirmCash('${b.id}')"><i class="fa-solid fa-check me-1"></i>Confirmar recebimento em espécie</button>`
+      : '';
+
+    return `<div class="d-flex flex-wrap gap-1">${pixBadge}${cashBadge}</div>${confirmBtn}`;
+  }
+
+  async function confirmCash(id) {
+    await fetch(`${API}/bookings/${id}/confirm-cash`, { method:'POST', headers: authHeaders(), credentials:'include' });
+    loadTodayBookings();
+  }
+
+  async function updateStatus(id, status) {
+    if (!status) return;
+    await fetch(`${API}/bookings/${id}/status`, { method:'PUT', headers: authHeaders(true), credentials:'include', body: JSON.stringify({ status }) });
+    loadTodayBookings();
+  }
+
+  async function loadMyIncidents() {
+    const res = await fetch(`${API}/incidents/by-arena/${myArenaId}`, { headers: authHeaders(), credentials:'include' });
+    const incidents = await res.json();
+
+    document.getElementById('incidents-list').innerHTML = incidents.map(i => `
+      <div class="col-md-6">
+        <div class="incident-card card p-3">
+          <div class="d-flex justify-content-between mb-1">
+            <h6 class="fw-bold mb-0">${escHtml(i.title)}</h6>
+            <span class="badge-status ${i.status === 'OPEN' ? 'status-cancelled' : 'status-completed'}">${i.status === 'OPEN' ? 'Aberto' : 'Resolvido'}</span>
+          </div>
+          <p class="small text-muted mb-0">${escHtml(i.description || '')}</p>
+        </div>
+      </div>
+    `).join('') || '<div class="col-12 text-muted">Nenhum incidente reportado ainda.</div>';
+  }
+
+  function openIncidentModal() {
+    if (!myArenaId) { alert('Você não está vinculado a nenhuma arena.'); return; }
+    new bootstrap.Modal(document.getElementById('incidentModal')).show();
+  }
+
+  async function submitIncident() {
+    const payload = {
+      arenaId: myArenaId,
+      title: document.getElementById('inc-title').value.trim(),
+      description: document.getElementById('inc-desc').value.trim(),
+      severity: document.getElementById('inc-severity').value,
+      category: document.getElementById('inc-category').value,
+    };
+    if (!payload.title) {
+      const b = document.getElementById('incidentAlert'); b.textContent = 'Informe um título.'; b.classList.remove('d-none');
+      return;
+    }
+    try {
+      const res = await fetch(`${API}/incidents`, { method:'POST', headers: authHeaders(true), credentials:'include', body: JSON.stringify(payload) });
+      if (!res.ok) throw new Error((await res.json()).detail || 'Erro ao enviar');
+      bootstrap.Modal.getInstance(document.getElementById('incidentModal')).hide();
+      document.getElementById('inc-title').value = '';
+      document.getElementById('inc-desc').value = '';
+      loadMyIncidents();
+    } catch (e) {
+      const b = document.getElementById('incidentAlert'); b.textContent = e.message; b.classList.remove('d-none');
+    }
+  }
+
+  function escHtml(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+</script>
+</body>
+</html>

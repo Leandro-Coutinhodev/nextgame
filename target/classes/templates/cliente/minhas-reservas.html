@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link rel="icon" type="image/png" href="/images/favicon.png"/>
+    <title>Minhas Reservas — NextGame</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"/>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"/>
+    <style>
+        body { background:#f8fafc; }
+        .topbar { background:#0A192F; }
+        .booking-card { border-radius:16px; border:1px solid #e2e8f0; }
+        .status-badge { font-size:.72rem; font-weight:700; padding:5px 12px; border-radius:999px; }
+        .status-pending { background:#fffbeb; color:#b45309; }
+        .status-confirmed { background:#eff6ff; color:#1d4ed8; }
+        .status-paid { background:#eff6ff; color:#1d4ed8; }
+        .status-cancelled { background:#fef2f2; color:#b91c1c; }
+        .status-completed { background:#f1f5f9; color:#475569; }
+        .status-no_show { background:#fef2f2; color:#b91c1c; }
+    </style>
+</head>
+<body>
+
+<nav class="topbar py-3 mb-4">
+    <div class="container d-flex justify-content-between align-items-center">
+        <a href="/" class="text-white text-decoration-none fw-bold"><i class="fa-solid fa-futbol me-2"></i>NextGame</a>
+        <a href="/" class="text-white-50 small text-decoration-none"><i class="fa-solid fa-arrow-left me-1"></i>Início</a>
+    </div>
+</nav>
+
+<div class="container pb-5">
+    <h2 class="fw-bold mb-4" style="color:#0A192F;">Minhas Reservas</h2>
+
+    <div id="loading" class="text-center py-5 text-muted">
+        <i class="fa-solid fa-spinner fa-spin fs-3"></i>
+    </div>
+
+    <div id="empty" class="d-none text-center py-5">
+        <i class="fa-solid fa-calendar-xmark fs-1 text-muted mb-3"></i>
+        <p class="text-muted">Você ainda não fez nenhuma reserva.</p>
+        <a href="/" class="btn btn-primary px-4" style="background:#005CEE;border:none;border-radius:999px;">Buscar arenas</a>
+    </div>
+
+    <div id="list" class="row g-3"></div>
+</div>
+
+<!-- MODAL: Avaliar -->
+<div class="modal fade" id="reviewModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content" style="border-radius:16px;">
+            <div class="modal-header"><h5 class="modal-title fw-bold">Avaliar reserva</h5>
+                <button class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <input type="hidden" id="review-booking-id"/>
+                <div id="reviewAlert" class="alert alert-danger d-none small"></div>
+                <label class="form-label small fw-600">Nota</label>
+                <div class="mb-3" id="star-picker" style="font-size:1.8rem;cursor:pointer;">
+                    <i class="fa-regular fa-star" data-value="1"></i>
+                    <i class="fa-regular fa-star" data-value="2"></i>
+                    <i class="fa-regular fa-star" data-value="3"></i>
+                    <i class="fa-regular fa-star" data-value="4"></i>
+                    <i class="fa-regular fa-star" data-value="5"></i>
+                </div>
+                <label class="form-label small fw-600">Comentário (opcional)</label>
+                <textarea class="form-control" id="review-comment" rows="3"></textarea>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary w-100" style="background:#f59e0b;border:none;" onclick="submitReview()">Enviar avaliação</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: Reagendar -->
+<div class="modal fade" id="rescheduleModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content" style="border-radius:16px;">
+            <div class="modal-header"><h5 class="modal-title fw-bold">Reagendar reserva</h5>
+                <button class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <input type="hidden" id="resch-booking-id"/>
+                <input type="hidden" id="resch-court-id"/>
+                <input type="hidden" id="resch-arena-id"/>
+                <div id="reschAlert" class="alert alert-danger d-none small"></div>
+                <label class="form-label small fw-600">Nova data</label>
+                <input type="date" class="form-control mb-3" id="resch-date"/>
+                <label class="form-label small fw-600">Horário (pode marcar mais de um, desde que seguidos)</label>
+                <div class="row g-2 mb-3" id="resch-slots"></div>
+                <div class="border-top pt-2">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="text-muted small">Novo total</span>
+                        <span class="fw-bold" id="resch-total-price">R$ 0,00</span>
+                    </div>
+                    <div class="text-muted small" id="resch-total-summary"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary w-100" style="background:#0A192F;border:none;" onclick="submitReschedule()">Confirmar novo horário</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<script src="/js/session-guard.js"></script>
+<script>
+    const API = '/api';
+    const STATUS_LABEL = {
+      PENDING: 'Pendente', CONFIRMED: 'Confirmada', PAID: 'Paga',
+      CANCELLED: 'Cancelada', COMPLETED: 'Concluída', NO_SHOW: 'Não compareceu',
+    };
+
+    document.addEventListener('DOMContentLoaded', loadBookings);
+
+    async function loadBookings() {
+      const token = localStorage.getItem('ng_token');
+      if (!token) { window.location.href = '/login'; return; }
+
+      try {
+        const res = await fetch(`${API}/bookings/me`, {
+          headers: { 'Authorization': 'Bearer ' + token },
+          credentials: 'include',
+        });
+        const bookings = await res.json();
+
+        document.getElementById('loading').classList.add('d-none');
+
+        if (bookings.length === 0) {
+          document.getElementById('empty').classList.remove('d-none');
+          return;
+        }
+
+        document.getElementById('list').innerHTML = bookings.map(b => `
+          <div class="col-md-6">
+            <div class="booking-card card p-3 h-100">
+              <div class="d-flex justify-content-between align-items-start mb-2">
+                <h6 class="fw-bold mb-0">Reserva #${b.id.slice(0, 8)}</h6>
+                <span class="status-badge status-${b.status.toLowerCase()}">${STATUS_LABEL[b.status] || b.status}</span>
+              </div>
+              <p class="small text-muted mb-1"><i class="fa-regular fa-calendar me-1"></i>${fmtDate(b.date)}</p>
+              <p class="small text-muted mb-2"><i class="fa-regular fa-clock me-1"></i>${b.startTime} - ${b.endTime}</p>
+              <p class="fw-bold mb-3" style="color:#005CEE;">R$ ${Number(b.totalPrice).toFixed(2)}</p>
+              <div class="d-flex gap-2">
+                ${b.paymentStatus !== 'PAID' && b.status !== 'CANCELLED' ? `
+                  <a href="/checkout/${b.id}" class="btn btn-sm flex-fill" style="background:#0A192F;color:#fff;border-radius:8px;">
+                    <i class="fa-brands fa-pix me-1"></i>Pagar
+                  </a>` : ''}
+                ${b.status === 'PENDING' || b.status === 'CONFIRMED' ? `
+                  <button class="btn btn-sm btn-outline-secondary flex-fill" onclick="openRescheduleModal('${b.id}','${b.courtId}','${b.arenaId}')">
+                    <i class="fa-regular fa-calendar-days me-1"></i>Reagendar
+                  </button>
+                  <button class="btn btn-sm btn-outline-danger flex-fill" onclick="cancelBooking('${b.id}')">
+                    Cancelar
+                  </button>` : ''}
+                ${b.status === 'COMPLETED' || b.status === 'PAID' ? `
+                  <button class="btn btn-sm btn-outline-warning flex-fill" onclick="openReviewModal('${b.id}')">
+                    <i class="fa-regular fa-star me-1"></i>Avaliar
+                  </button>` : ''}
+              </div>
+            </div>
+          </div>
+        `).join('');
+
+      } catch (e) {
+        document.getElementById('loading').innerHTML = '<p class="text-danger">Erro ao carregar reservas.</p>';
+      }
+    }
+
+    async function cancelBooking(id) {
+      if (!confirm('Deseja realmente cancelar esta reserva?')) return;
+      const token = localStorage.getItem('ng_token');
+      try {
+        const res = await fetch(`${API}/bookings/${id}/status`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+          credentials: 'include',
+          body: JSON.stringify({ status: 'CANCELLED' }),
+        });
+        if (!res.ok) throw new Error();
+        loadBookings();
+      } catch (e) {
+        alert('Não foi possível cancelar a reserva.');
+      }
+    }
+
+    // ── Avaliação ───────────────────────────────────────────
+    let selectedRating = 0;
+
+    document.getElementById('star-picker').addEventListener('click', (e) => {
+      const star = e.target.closest('i');
+      if (!star) return;
+      selectedRating = parseInt(star.dataset.value);
+      renderStars();
+    });
+
+    function renderStars() {
+      document.querySelectorAll('#star-picker i').forEach(el => {
+        const val = parseInt(el.dataset.value);
+        el.className = val <= selectedRating ? 'fa-solid fa-star text-warning' : 'fa-regular fa-star';
+      });
+    }
+
+    function openReviewModal(bookingId) {
+      selectedRating = 0;
+      renderStars();
+      document.getElementById('review-booking-id').value = bookingId;
+      document.getElementById('review-comment').value = '';
+      document.getElementById('reviewAlert').classList.add('d-none');
+      new bootstrap.Modal(document.getElementById('reviewModal')).show();
+    }
+
+    async function submitReview() {
+      if (selectedRating === 0) {
+        const b = document.getElementById('reviewAlert'); b.textContent = 'Escolha uma nota de 1 a 5.'; b.classList.remove('d-none');
+        return;
+      }
+      const token = localStorage.getItem('ng_token');
+      const payload = {
+        bookingId: document.getElementById('review-booking-id').value,
+        rating: selectedRating,
+        comment: document.getElementById('review-comment').value.trim() || null,
+      };
+      try {
+        const res = await fetch(`${API}/reviews`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+          credentials: 'include',
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Erro ao enviar avaliação');
+        bootstrap.Modal.getInstance(document.getElementById('reviewModal')).hide();
+        alert('Obrigado pela sua avaliação!');
+      } catch (e) {
+        const b = document.getElementById('reviewAlert'); b.textContent = e.message; b.classList.remove('d-none');
+      }
+    }
+
+    function fmtDate(iso) {
+      const [y, m, d] = iso.split('-');
+      return `${d}/${m}/${y}`;
+    }
+
+    // ── Reagendamento ─────────────────────────────────────────
+    let reschSelectedSlots = new Set();
+    let reschCourtPrice = 0;
+
+    async function openRescheduleModal(bookingId, courtId, arenaId) {
+      document.getElementById('resch-booking-id').value = bookingId;
+      document.getElementById('resch-court-id').value = courtId;
+      document.getElementById('resch-arena-id').value = arenaId;
+      document.getElementById('reschAlert').classList.add('d-none');
+      reschSelectedSlots.clear();
+      reschCourtPrice = 0;
+
+      // Busca o preço/hora da quadra (endpoint público já existente por arena)
+      try {
+        const courts = await (await fetch(`${API}/courts/by-arena/${arenaId}`)).json();
+        const court = courts.find(c => c.id === courtId);
+        reschCourtPrice = court ? Number(court.pricePerHour) : 0;
+      } catch (e) {
+        reschCourtPrice = 0;
+      }
+
+      const dateInput = document.getElementById('resch-date');
+      const today = new Date().toISOString().slice(0, 10);
+      dateInput.value = today;
+      dateInput.min = today;
+      dateInput.onchange = loadReschSlots;
+
+      new bootstrap.Modal(document.getElementById('rescheduleModal')).show();
+      loadReschSlots();
+    }
+
+    async function loadReschSlots() {
+      const courtId = document.getElementById('resch-court-id').value;
+      const date = document.getElementById('resch-date').value;
+      const grid = document.getElementById('resch-slots');
+      grid.innerHTML = '<div class="col-12 text-muted small"><i class="fa-solid fa-spinner fa-spin me-2"></i>Carregando horários...</div>';
+      reschSelectedSlots.clear();
+      updateReschTotal();
+
+      try {
+        const res = await fetch(`${API}/public/courts/${courtId}/availability?date=${date}`);
+        const slots = await res.json();
+        grid.innerHTML = slots.map(s => `
+          <div class="col-3">
+            <button type="button" class="btn btn-sm w-100 ${s.available ? 'btn-outline-secondary' : 'btn-light text-muted'}"
+                    ${s.available ? '' : 'disabled'} style="${s.available ? '' : 'text-decoration:line-through;'}"
+                    onclick="toggleReschSlot('${s.time}')" id="resch-slot-${s.time}">
+              ${s.time}
+            </button>
+          </div>
+        `).join('');
+      } catch (e) {
+        grid.innerHTML = '<div class="col-12 text-danger small">Erro ao carregar horários.</div>';
+      }
+    }
+
+    /** Alterna a seleção de um horário — permite marcar mais de um, desde que sejam seguidos. */
+    function toggleReschSlot(time) {
+      if (reschSelectedSlots.has(time)) {
+        reschSelectedSlots.delete(time);
+      } else {
+        reschSelectedSlots.add(time);
+      }
+      const btn = document.getElementById(`resch-slot-${time}`);
+      btn.classList.toggle('btn-dark', reschSelectedSlots.has(time));
+      btn.classList.toggle('text-white', reschSelectedSlots.has(time));
+      updateReschTotal();
+    }
+
+    function reschToMinutes(hhmm) {
+      const [h, m] = hhmm.split(':').map(Number);
+      return h * 60 + m;
+    }
+
+    /** Igual à tela de reserva: valida que os horários marcados não têm buracos entre si. */
+    function getReschContiguousRange() {
+      if (reschSelectedSlots.size === 0) return null;
+
+      const sorted = Array.from(reschSelectedSlots).sort((a, b) => reschToMinutes(a) - reschToMinutes(b));
+      for (let i = 1; i < sorted.length; i++) {
+        if (reschToMinutes(sorted[i]) - reschToMinutes(sorted[i - 1]) !== 60) {
+          return { valid: false };
+        }
+      }
+
+      const [lastH, lastM] = sorted[sorted.length - 1].split(':').map(Number);
+      const endTime = `${String(lastH + 1).padStart(2, '0')}:${String(lastM).padStart(2, '0')}`;
+
+      return { valid: true, startTime: sorted[0], endTime, hours: sorted.length };
+    }
+
+    function updateReschTotal() {
+      const range = getReschContiguousRange();
+      const alertBox = document.getElementById('reschAlert');
+
+      if (!range) {
+        document.getElementById('resch-total-price').textContent = 'R$ 0,00';
+        document.getElementById('resch-total-summary').textContent = '';
+        alertBox.classList.add('d-none');
+        return;
+      }
+
+      if (!range.valid) {
+        document.getElementById('resch-total-summary').textContent = '';
+        alertBox.textContent = 'Selecione horários seguidos (sem intervalos entre eles).';
+        alertBox.classList.remove('d-none');
+        return;
+      }
+
+      alertBox.classList.add('d-none');
+      const total = reschCourtPrice * range.hours;
+      document.getElementById('resch-total-price').textContent = `R$ ${total.toFixed(2)}`;
+      document.getElementById('resch-total-summary').textContent =
+        `${range.hours}h · ${range.startTime} às ${range.endTime}`;
+    }
+
+    async function submitReschedule() {
+      const alertBox = document.getElementById('reschAlert');
+      alertBox.classList.add('d-none');
+
+      const range = getReschContiguousRange();
+      if (!range || !range.valid) {
+        alertBox.textContent = 'Escolha ao menos um horário seguido disponível.';
+        alertBox.classList.remove('d-none');
+        return;
+      }
+
+      const bookingId = document.getElementById('resch-booking-id').value;
+      const token = localStorage.getItem('ng_token');
+
+      const payload = {
+        date: document.getElementById('resch-date').value,
+        startTime: range.startTime,
+        endTime: range.endTime,
+      };
+
+      try {
+        const res = await fetch(`${API}/bookings/${bookingId}/reschedule`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+          credentials: 'include',
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Erro ao reagendar');
+
+        bootstrap.Modal.getInstance(document.getElementById('rescheduleModal')).hide();
+        loadBookings();
+      } catch (e) {
+        alertBox.textContent = e.message;
+        alertBox.classList.remove('d-none');
+      }
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link rel="icon" type="image/png" href="/images/favicon.png"/>
+  <title>Painel Admin — NextGame</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"/>
+  <style>
+    body { background:#f8fafc; }
+    .topbar { background:#0A192F; }
+    .nav-pills .nav-link { color:#475569; font-weight:600; border-radius:10px; }
+    .nav-pills .nav-link.active { background:#b45309; color:#fff; }
+    .card-metric { border-radius:16px; border:1px solid #e2e8f0; }
+    .metric-value { font-size:1.6rem; font-weight:800; color:#0A192F; }
+    .badge-status { font-size:.72rem; font-weight:700; padding:5px 12px; border-radius:999px; }
+    .status-pending{background:#fffbeb;color:#b45309;} .status-approved{background:#eff6ff;color:#1d4ed8;}
+    .status-rejected{background:#fef2f2;color:#b91c1c;}
+    .table-ng thead { background:#f1f5f9; }
+  </style>
+</head>
+<body>
+
+<nav class="topbar py-3 mb-4">
+  <div class="container-fluid px-4 d-flex justify-content-between align-items-center">
+    <a href="/" class="text-white text-decoration-none fw-bold"><i class="fa-solid fa-crown me-2"></i>NextGame · Admin</a>
+    <a href="/" class="text-white-50 small text-decoration-none"><i class="fa-solid fa-right-from-bracket me-1"></i>Sair para o site</a>
+  </div>
+</nav>
+
+<div class="container-fluid px-4 pb-5">
+
+  <div class="row g-3 mb-4" id="stats-row">
+    <div class="col-12 text-muted"><i class="fa-solid fa-spinner fa-spin me-2"></i>Carregando estatísticas...</div>
+  </div>
+
+  <ul class="nav nav-pills gap-2 mb-4" id="adminTabs">
+    <li class="nav-item"><button class="nav-link active" data-tab="pendentes">Arenas Pendentes</button></li>
+    <li class="nav-item"><button class="nav-link" data-tab="todas-arenas">Todas as Arenas</button></li>
+    <li class="nav-item"><button class="nav-link" data-tab="usuarios">Usuários</button></li>
+  </ul>
+
+  <div class="tab-pane-ng" id="tab-pendentes">
+    <div class="row g-3" id="pending-arenas-list"></div>
+  </div>
+
+  <div class="tab-pane-ng d-none" id="tab-todas-arenas">
+    <div class="table-responsive">
+      <table class="table table-ng bg-white rounded-3 overflow-hidden">
+        <thead><tr><th>Nome</th><th>Endereço</th><th>Status</th><th></th></tr></thead>
+        <tbody id="all-arenas-table"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="tab-pane-ng d-none" id="tab-usuarios">
+    <select class="form-select form-select-sm mb-3" style="width:220px;max-width:100%;" id="role-filter" onchange="usersCurrentPage=0; loadUsers();">
+      <option value="">Todos os papéis</option>
+      <option value="CLIENT">Clientes</option>
+      <option value="ARENA_OWNER">Donos de arena</option>
+      <option value="EMPLOYEE">Funcionários</option>
+      <option value="SUPER_ADMIN">Admins</option>
+    </select>
+    <div class="table-responsive">
+      <table class="table table-ng bg-white rounded-3 overflow-hidden">
+        <thead><tr><th>Nome</th><th>E-mail</th><th>Papel</th><th>Status</th><th></th></tr></thead>
+        <tbody id="users-table"></tbody>
+      </table>
+    </div>
+    <div class="d-flex justify-content-between align-items-center mt-2">
+      <span class="text-muted small" id="users-page-info"></span>
+      <div class="d-flex gap-2">
+        <button class="btn btn-sm btn-outline-secondary" id="users-prev" onclick="changeUsersPage(-1)"><i class="fa-solid fa-arrow-left"></i></button>
+        <button class="btn btn-sm btn-outline-secondary" id="users-next" onclick="changeUsersPage(1)"><i class="fa-solid fa-arrow-right"></i></button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="/js/session-guard.js"></script>
+<script>
+  const API = '/api';
+  let token = null;
+  let currentAdminId = null;
+
+  document.addEventListener('DOMContentLoaded', () => {
+    token = localStorage.getItem('ng_token');
+    if (!token) { window.location.href = '/login'; return; }
+    currentAdminId = (JSON.parse(localStorage.getItem('ng_user') || '{}')).id;
+
+    setupTabs();
+    loadStats();
+    loadPendingArenas();
+  });
+
+  function setupTabs() {
+    document.querySelectorAll('#adminTabs .nav-link').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#adminTabs .nav-link').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelectorAll('.tab-pane-ng').forEach(p => p.classList.add('d-none'));
+        document.getElementById('tab-' + btn.dataset.tab).classList.remove('d-none');
+
+        if (btn.dataset.tab === 'pendentes') loadPendingArenas();
+        if (btn.dataset.tab === 'todas-arenas') loadAllArenas();
+        if (btn.dataset.tab === 'usuarios') loadUsers();
+      });
+    });
+  }
+
+  function authHeaders(json) {
+    const h = { 'Authorization': 'Bearer ' + token };
+    if (json) h['Content-Type'] = 'application/json';
+    return h;
+  }
+
+  async function loadStats() {
+    const res = await fetch(`${API}/admin/stats`, { headers: authHeaders(), credentials:'include' });
+    const s = await res.json();
+    document.getElementById('stats-row').innerHTML = `
+      <div class="col-sm-6 col-lg-3"><div class="card-metric card p-3"><div class="text-muted small">Usuários</div>
+        <div class="metric-value">${s.totalUsers}</div></div></div>
+      <div class="col-sm-6 col-lg-3"><div class="card-metric card p-3"><div class="text-muted small">Arenas aprovadas</div>
+        <div class="metric-value">${s.approvedArenas}</div></div></div>
+      <div class="col-sm-6 col-lg-3"><div class="card-metric card p-3"><div class="text-muted small">Arenas pendentes</div>
+        <div class="metric-value">${s.pendingArenas}</div></div></div>
+      <div class="col-sm-6 col-lg-3"><div class="card-metric card p-3"><div class="text-muted small">Total de reservas</div>
+        <div class="metric-value">${s.totalBookings}</div></div></div>
+    `;
+  }
+
+  async function loadPendingArenas() {
+    const res = await fetch(`${API}/admin/arenas?status=PENDING`, { headers: authHeaders(), credentials:'include' });
+    const arenas = await res.json();
+
+    document.getElementById('pending-arenas-list').innerHTML = arenas.map(a => `
+      <div class="col-md-6">
+        <div class="card p-3" style="border-radius:16px;">
+          <h6 class="fw-bold mb-1">${escHtml(a.name)}</h6>
+          <p class="small text-muted mb-2"><i class="fa-solid fa-location-dot me-1"></i>${escHtml(a.address)}</p>
+          <p class="small mb-3">${escHtml(a.description || 'Sem descrição.')}</p>
+          <div class="d-flex gap-2">
+            <button class="btn btn-sm btn-primary flex-fill" onclick="setArenaStatus('${a.id}','APPROVED')">
+              <i class="fa-solid fa-check me-1"></i>Aprovar
+            </button>
+            <button class="btn btn-sm btn-outline-danger flex-fill" onclick="setArenaStatus('${a.id}','REJECTED')">
+              <i class="fa-solid fa-xmark me-1"></i>Rejeitar
+            </button>
+          </div>
+        </div>
+      </div>
+    `).join('') || '<div class="col-12 text-muted">Nenhuma arena pendente. 🎉</div>';
+  }
+
+  async function setArenaStatus(id, status) {
+    await fetch(`${API}/admin/arenas/${id}/status`, {
+      method:'PUT', headers: authHeaders(true), credentials:'include', body: JSON.stringify({ status })
+    });
+    loadPendingArenas();
+    loadStats();
+  }
+
+  async function loadAllArenas() {
+    const res = await fetch(`${API}/admin/arenas`, { headers: authHeaders(), credentials:'include' });
+    const arenas = await res.json();
+
+    document.getElementById('all-arenas-table').innerHTML = arenas.map(a => `
+      <tr>
+        <td>${escHtml(a.name)}</td><td>${escHtml(a.address)}</td>
+        <td><span class="badge-status status-${a.status.toLowerCase()}">${statusLabel(a.status)}</span></td>
+        <td>
+          <select class="form-select form-select-sm" style="width:140px;" onchange="setArenaStatus('${a.id}', this.value); loadAllArenas();">
+            <option value="">Alterar...</option>
+            <option value="APPROVED">Aprovar</option>
+            <option value="REJECTED">Rejeitar</option>
+            <option value="PENDING">Voltar a pendente</option>
+          </select>
+        </td>
+      </tr>
+    `).join('') || '<tr><td colspan="4" class="text-muted text-center py-3">Nenhuma arena cadastrada.</td></tr>';
+  }
+
+  let usersCurrentPage = 0;
+  const USERS_PAGE_SIZE = 10;
+
+  async function loadUsers() {
+    const role = document.getElementById('role-filter').value;
+    const params = new URLSearchParams({ page: usersCurrentPage, size: USERS_PAGE_SIZE });
+    if (role) params.set('role', role);
+
+    const res = await fetch(`${API}/admin/users?${params}`, { headers: authHeaders(), credentials:'include' });
+    const data = await res.json();
+    const users = data.content || data;
+
+    document.getElementById('users-table').innerHTML = users.map(u => `
+      <tr>
+        <td>${escHtml(u.name)}</td><td>${escHtml(u.email)}</td><td>${roleLabel(u.role)}</td>
+        <td>${u.active ? '<span class="badge-status status-approved">Ativo</span>' : '<span class="badge-status status-rejected">Inativo</span>'}</td>
+        <td>
+          ${u.id === currentAdminId
+            ? '<span class="small text-muted">Sua conta</span>'
+            : `<button class="btn btn-sm btn-outline-danger" onclick="deleteUser('${u.id}', '${escHtml(u.name)}')"><i class="fa-solid fa-user-slash"></i></button>`}
+        </td>
+      </tr>
+    `).join('') || '<tr><td colspan="5" class="text-muted text-center py-3">Nenhum usuário encontrado.</td></tr>';
+
+    if (data.totalPages != null) {
+      document.getElementById('users-page-info').textContent =
+        `Página ${data.page + 1} de ${data.totalPages} · ${data.totalElements} usuários`;
+      document.getElementById('users-prev').disabled = data.page === 0;
+      document.getElementById('users-next').disabled = data.last;
+    } else {
+      document.getElementById('users-page-info').textContent = '';
+    }
+  }
+
+  function changeUsersPage(delta) {
+    usersCurrentPage = Math.max(0, usersCurrentPage + delta);
+    loadUsers();
+  }
+
+  async function deleteUser(id, name) {
+    if (!confirm(`Excluir o usuário "${name}"? Ele será desconectado imediatamente e não poderá mais acessar o sistema.`)) return;
+    const res = await fetch(`${API}/admin/users/${id}`, { method: 'DELETE', headers: authHeaders(), credentials: 'include' });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      alert(data.detail || 'Não foi possível excluir este usuário.');
+      return;
+    }
+    loadUsers();
+  }
+
+  function statusLabel(s) { return { PENDING:'Pendente', APPROVED:'Aprovada', REJECTED:'Rejeitada' }[s] || s; }
+  function roleLabel(r) { return { CLIENT:'Cliente', ARENA_OWNER:'Dono de Arena', EMPLOYEE:'Funcionário', SUPER_ADMIN:'Admin' }[r] || r; }
+  function escHtml(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+</script>
+</body>
+</html>

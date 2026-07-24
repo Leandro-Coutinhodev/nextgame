@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/png" href="/images/favicon.png"/>
+    <title>Criar Conta</title>
+
+    <!-- Bootstrap -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+
+    <style>
+        body {
+            background: #f8fafc;
+            min-height: 100vh;
+        }
+
+        .register-wrapper {
+            min-height: 80vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px 20px;
+        }
+
+        .register-card {
+            max-width: 500px;
+            width: 100%;
+            background: white;
+            border-radius: 20px;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 4px 15px rgba(0,0,0,.05);
+            padding: 24px;
+        }
+
+        .logo-box {
+            width: 70px;
+            height: 70px;
+            margin: auto;
+            border-radius: 20px;
+            background: #005CEE;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            box-shadow: 0 4px 10px rgba(0,0,0,.15);
+        }
+
+        .title {
+            color: #0A192F;
+            font-weight: 800;
+            margin-top: 15px;
+        }
+
+        .nav-pills {
+            background: #f1f5f9;
+            padding: 4px;
+            border-radius: 12px;
+        }
+
+        .nav-pills .nav-link {
+            color: #475569;
+            font-weight: 500;
+            border-radius: 10px;
+        }
+
+        .nav-pills .nav-link.active.player-tab {
+            background: #005CEE;
+            color: white;
+        }
+
+        .nav-pills .nav-link.active.owner-tab {
+            background: #0A192F;
+            color: white;
+        }
+
+        .form-control {
+            border-radius: 12px;
+            height: 42px;
+        }
+
+        .form-control.is-invalid {
+            border-color: #dc3545;
+        }
+
+        .btn-register {
+            background: #005CEE;
+            border: none;
+            height: 44px;
+            border-radius: 12px;
+            font-weight: 600;
+        }
+
+        .btn-register:hover {
+            background: #004BCC;
+        }
+
+        .btn-register:disabled {
+            opacity: .7;
+        }
+
+        .owner-info {
+            font-size: .85rem;
+            color: #64748b;
+        }
+
+        #alertBox {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+<div class="register-wrapper">
+
+    <div class="w-100" style="max-width:500px">
+
+        <div class="text-center mb-4">
+            <div class="logo-box">
+                <i class="fa-solid fa-futbol"></i>
+            </div>
+
+            <h1 class="title fs-3">
+                Crie sua conta
+            </h1>
+        </div>
+
+        <!-- Alerta de erro -->
+        <div id="alertBox" class="alert alert-danger d-flex align-items-center gap-2 mb-3" role="alert">
+            <i class="fa-solid fa-circle-exclamation"></i>
+            <span id="alertMessage">Erro ao cadastrar.</span>
+        </div>
+
+        <div class="register-card">
+
+            <!-- Tabs -->
+            <ul class="nav nav-pills nav-fill mb-4" id="registerTabs">
+                <li class="nav-item">
+                    <button
+                            class="nav-link active player-tab"
+                            id="player-tab"
+                            data-bs-toggle="tab"
+                            data-bs-target="#player-content"
+                            type="button">
+                        <i class="fa-solid fa-user me-2"></i>
+                        Sou jogador
+                    </button>
+                </li>
+
+                <li class="nav-item">
+                    <button
+                            class="nav-link owner-tab"
+                            id="owner-tab"
+                            data-bs-toggle="tab"
+                            data-bs-target="#owner-content"
+                            type="button">
+                        <i class="fa-solid fa-building me-2"></i>
+                        Tenho arena
+                    </button>
+                </li>
+            </ul>
+
+            <form id="registerForm" novalidate>
+
+                <div class="tab-content">
+
+                    <!-- Jogador -->
+                    <div class="tab-pane fade show active" id="player-content">
+
+                        <div class="mb-3">
+                            <label class="form-label">
+                                Nome completo
+                            </label>
+                            <input type="text"
+                                   class="form-control"
+                                   id="c-name"
+                                   required>
+                            <div class="invalid-feedback">Informe seu nome completo.</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">
+                                Apelido (como te chamam na quadra)
+                            </label>
+                            <input type="text"
+                                   class="form-control"
+                                   id="c-social"
+                                   placeholder="Ex: Speed, Magic, Capitão...">
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">
+                                E-mail
+                            </label>
+                            <input type="email"
+                                   class="form-control"
+                                   id="c-email"
+                                   required>
+                            <div class="invalid-feedback">Informe um e-mail válido.</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">
+                                Telefone
+                            </label>
+                            <input type="text"
+                                   class="form-control"
+                                   id="c-phone"
+                                   placeholder="(91) 99999-0000">
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">
+                                Senha
+                            </label>
+                            <input type="password"
+                                   class="form-control"
+                                   id="c-password"
+                                   minlength="6"
+                                   required>
+                            <div class="invalid-feedback">A senha deve ter pelo menos 6 caracteres.</div>
+                        </div>
+
+                    </div>
+
+                    <!-- Arena -->
+                    <div class="tab-pane fade" id="owner-content">
+
+                        <div class="mb-3">
+                            <label class="form-label">
+                                Nome completo
+                            </label>
+                            <input type="text"
+                                   class="form-control"
+                                   id="o-name">
+                            <div class="invalid-feedback">Informe seu nome completo.</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">
+                                E-mail
+                            </label>
+                            <input type="email"
+                                   class="form-control"
+                                   id="o-email">
+                            <div class="invalid-feedback">Informe um e-mail válido.</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">
+                                CPF
+                            </label>
+                            <input type="text"
+                                   class="form-control"
+                                   id="o-cpf"
+                                   maxlength="14"
+                                   placeholder="000.000.000-00">
+                            <div class="invalid-feedback">Informe um CPF válido.</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">
+                                Telefone
+                            </label>
+                            <input type="text"
+                                   class="form-control"
+                                   id="o-phone"
+                                   maxlength="16"
+                                   placeholder="(91) 99999-0000">
+                            <div class="invalid-feedback">Informe um telefone válido.</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">
+                                Senha
+                            </label>
+                            <input type="password"
+                                   class="form-control"
+                                   id="o-password"
+                                   minlength="6">
+                            <div class="invalid-feedback">A senha deve ter pelo menos 6 caracteres.</div>
+                        </div>
+
+                        <p class="owner-info">
+                            Após o cadastro, você poderá adicionar sua arena.
+                            Ela ficará pendente até a aprovação do administrador.
+                        </p>
+
+                    </div>
+
+                </div>
+
+                <button
+                        id="submitBtn"
+                        type="submit"
+                        class="btn btn-register text-white w-100 mt-3">
+
+                    Criar conta
+
+                </button>
+
+            </form>
+
+        </div>
+
+    </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+    const API_BASE = '/api';
+
+    const registerForm = document.getElementById('registerForm');
+    const submitBtn     = document.getElementById('submitBtn');
+    const alertBox      = document.getElementById('alertBox');
+    const alertMsg      = document.getElementById('alertMessage');
+
+    // Se a URL for /cadastro-arena, abre direto a aba "Tenho arena"
+    if (window.location.pathname.includes('arena')) {
+        document.getElementById('owner-tab').click();
+    }
+
+    function activeTab() {
+        return document.getElementById('owner-tab').classList.contains('active') ? 'owner' : 'player';
+    }
+
+    registerForm.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        hideAlert();
+
+        const tab = activeTab();
+        const ok = tab === 'player' ? validatePlayer() : validateOwner();
+        if (!ok) return;
+
+        setLoading(true);
+
+        try {
+            let endpoint, payload;
+
+            if (tab === 'player') {
+                endpoint = '/auth/register/client';
+                payload = {
+                    name: document.getElementById('c-name').value.trim(),
+                    socialName: document.getElementById('c-social').value.trim() || null,
+                    email: document.getElementById('c-email').value.trim().toLowerCase(),
+                    phone: document.getElementById('c-phone').value.trim() || null,
+                    password: document.getElementById('c-password').value,
+                };
+            } else {
+                endpoint = '/auth/register/arena-owner';
+                payload = {
+                    name: document.getElementById('o-name').value.trim(),
+                    email: document.getElementById('o-email').value.trim().toLowerCase(),
+                    cpf: document.getElementById('o-cpf').value.trim(),
+                    phone: document.getElementById('o-phone').value.trim(),
+                    password: document.getElementById('o-password').value,
+                };
+            }
+
+            const res = await fetch(`${API_BASE}${endpoint}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify(payload),
+            });
+
+            const data = await res.json();
+
+            if (!res.ok) {
+                throw new Error(data.detail || 'Não foi possível concluir o cadastro.');
+            }
+
+            localStorage.setItem('ng_token', data.accessToken);
+            localStorage.setItem('ng_user', JSON.stringify(data.user));
+
+            submitBtn.innerHTML = '<i class="fa-solid fa-check me-2"></i>Conta criada!';
+            setTimeout(() => { window.location.href = '/'; }, 700);
+
+        } catch (err) {
+            showAlert(err.message || 'Erro ao criar conta.');
+            setLoading(false);
+        }
+    });
+
+    // ── Validações ──────────────────────────────────────────
+    function validatePlayer() {
+        let ok = true;
+        ok = requireField('c-name') && ok;
+        ok = requireEmail('c-email') && ok;
+        ok = requireMinLength('c-password', 6) && ok;
+        return ok;
+    }
+
+    function validateOwner() {
+        let ok = true;
+        ok = requireField('o-name') && ok;
+        ok = requireEmail('o-email') && ok;
+        ok = requireMinLength('o-cpf', 11) && ok;
+        ok = requireMinLength('o-phone', 10) && ok;
+        ok = requireMinLength('o-password', 6) && ok;
+        return ok;
+    }
+
+    function requireField(id) {
+        const el = document.getElementById(id);
+        const valid = !!el.value.trim();
+        el.classList.toggle('is-invalid', !valid);
+        return valid;
+    }
+    function requireEmail(id) {
+        const el = document.getElementById(id);
+        const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(el.value.trim());
+        el.classList.toggle('is-invalid', !valid);
+        return valid;
+    }
+    function requireMinLength(id, min) {
+        const el = document.getElementById(id);
+        const digitsOnly = id === 'o-cpf' || id === 'o-phone';
+        const value = digitsOnly ? el.value.replace(/\D/g, '') : el.value;
+        const valid = value.length >= min;
+        el.classList.toggle('is-invalid', !valid);
+        return valid;
+    }
+
+    // Remove o estado inválido assim que o usuário volta a digitar
+    document.querySelectorAll('.form-control').forEach(el => {
+        el.addEventListener('input', () => el.classList.remove('is-invalid'));
+    });
+
+    // ── Máscaras simples ────────────────────────────────────
+    document.getElementById('o-cpf').addEventListener('input', function () {
+        let v = this.value.replace(/\D/g, '').slice(0, 11);
+        if (v.length > 9)      v = v.replace(/(\d{3})(\d{3})(\d{3})(\d{0,2})/, '$1.$2.$3-$4');
+        else if (v.length > 6) v = v.replace(/(\d{3})(\d{3})(\d{0,3})/, '$1.$2.$3');
+        else if (v.length > 3) v = v.replace(/(\d{3})(\d{0,3})/, '$1.$2');
+        this.value = v;
+    });
+
+    ['c-phone', 'o-phone'].forEach(id => {
+        document.getElementById(id).addEventListener('input', function () {
+            let v = this.value.replace(/\D/g, '').slice(0, 11);
+            if (v.length > 10)     v = v.replace(/(\d{2})(\d{5})(\d{4})/, '($1) $2-$3');
+            else if (v.length > 6) v = v.replace(/(\d{2})(\d{4,5})(\d{0,4})/, '($1) $2-$3');
+            else if (v.length > 2) v = v.replace(/(\d{2})(\d{0,5})/, '($1) $2');
+            this.value = v;
+        });
+    });
+
+    // ── Helpers de UI ────────────────────────────────────────
+    function setLoading(loading) {
+        submitBtn.disabled = loading;
+        submitBtn.innerHTML = loading
+            ? `<span class="spinner-border spinner-border-sm me-2"></span>Criando...`
+            : 'Criar conta';
+    }
+    function showAlert(msg) {
+        alertMsg.textContent = msg;
+        alertBox.style.display = 'flex';
+    }
+    function hideAlert() {
+        alertBox.style.display = 'none';
+    }
+</script>
+
+</body>
+</html>
